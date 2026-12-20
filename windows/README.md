@@ -1,5 +1,7 @@
 # MW3 2011 Linux Fix — Windows build (no Wine online fix)
 
+> **VAC / anti-cheat disclaimer:** `iw5mp.exe` (the separate multiplayer/PvP listing) is VAC-protected. Using this project or any of its files, hooks, memory patches, or modified DLLs with VAC-protected multiplayer may result in a permanent VAC ban. This project makes **no attempt to bypass, evade, or hide from VAC or any other anti-cheat**. Use it only with the non-VAC single-player listing (`iw5sp.exe`, campaign/Spec Ops), and do not load it in the multiplayer executable.
+
 This folder is the **native Windows** build for a friend running Windows. It contains the same gameplay fixes as the Proton build but **not** Wine's winhttp implementation or the Wine online-fix patch.
 
 ## What is different from the Proton build
@@ -37,6 +39,6 @@ debug=0
 
 Delete the copied `winhttp.dll` (and optionally `mw3fix.ini` / `mw3fix.log`) from the game folder.
 
-## Anti-cheat warning
+## Anti-cheat/Warning
 
-Use only with the single-player listing (`iw5sp.exe`), including campaign and Spec Ops co-op. Do **not** use in the separate PvP multiplayer listing (`iw5mp.exe`): that app is VAC-protected and modified DLLs / memory patches are bannable there.
+`iw5mp.exe` (the multiplayer/PvP listing) is VAC-protected. Using this project in multiplayer may cause VAC bans — this project makes no attempt to bypass, evade, or hide from VAC or any other anti-cheat. Use only with the single-player listing (`iw5sp.exe`), including campaign and Spec Ops co-op. Do **not** use it in the separate PvP multiplayer listing (`iw5mp.exe`): that app is VAC-protected and modified DLLs / memory patches are bannable there.

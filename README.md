@@ -10,7 +10,9 @@ A single drop-in `winhttp.dll` for Call of Duty: Modern Warfare 3 (2011) on Linu
 - ultrawide / 21:9 aspect-ratio fix (3440x1440 and other ratios wider than 16:9)
 - an in-game ImGui menu (**Insert** key) to edit every setting live and save back to `mw3fix.ini`
 
-Built on Proton 11.0's Wine `winhttp.dll`; supports both `iw5mp.exe` and `iw5sp.exe`.
+Built on Proton 11.0's Wine `winhttp.dll`; intended for the single-player listing (`iw5sp.exe`).
+
+> **VAC / anti-cheat disclaimer:** `iw5mp.exe` (the separate multiplayer/PvP listing) is VAC-protected. Using this project or any of its files, hooks, memory patches, or modified DLLs with VAC-protected multiplayer may result in a permanent VAC ban. This project makes **no attempt to bypass, evade, or hide from VAC or any other anti-cheat**. Use it only with the non-VAC single-player listing (`iw5sp.exe`, campaign/Spec Ops), and do not load it in the multiplayer executable.
 
 ## Files
 
@@ -109,6 +111,6 @@ See `windows/README.md` for full instructions.
 - **Dear ImGui** (`src/imgui/`) is MIT; see `src/imgui/LICENSE.txt`.
 - **`windows/winhttp.dll`** contains only the MIT project code and ImGui.
 
-## Anti-cheat note
+## Anti-cheat/Warning
 
-The overlay and memory patches are intended for the single-player listing (`iw5sp.exe`, including campaign and Spec Ops co-op), which is not VAC-secured. Do not enable the `WINEDLLOVERRIDES` launch option on the separate multiplayer listing (`iw5mp.exe` / PvP), which is VAC-protected.
+`iw5mp.exe` (the multiplayer/PvP listing) is VAC-protected. Using this project in multiplayer may cause VAC bans — this project makes no attempt to bypass, evade, or hide from VAC or any other anti-cheat. It is intended only for the single-player listing (`iw5sp.exe`, including campaign and Spec Ops co-op), which is not VAC-secured. Do not enable the `WINEDLLOVERRIDES` launch option on, or otherwise load this DLL into, the separate multiplayer listing (`iw5mp.exe`).
