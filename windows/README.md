@@ -1,0 +1,42 @@
+# MW3 2011 Linux Fix — Windows build (no Wine online fix)
+
+This folder is the **native Windows** build for a friend running Windows. It contains the same gameplay fixes as the Proton build but **not** Wine's winhttp implementation or the Wine online-fix patch.
+
+## What is different from the Proton build
+
+- The Proton `winhttp.dll` is a rebuilt Wine `winhttp.dll` with the online `REQUEST_RESPONSE_STATE_REPLY_RECEIVED` workaround.
+- This Windows `winhttp.dll` is a lightweight **proxy** that forwards all 15 `WinHttp*` functions imported by MW3 to the real Microsoft `C:\Windows\System32\winhttp.dll`. Windows networking behaves exactly like stock Windows; there is no online fix to apply.
+- All other features are included and identical:
+  - FPS (`com_maxfps`)
+  - World FOV (`cg_fov`)
+  - Weapon/viewmodel FOV compensation (`weapon_fov`, via `cg_gun_x` viewmodel pullback)
+  - Mouse sensitivity scaling (`m_yaw` / `m_pitch`)
+  - Ultrawide / 21:9 aspect fix
+  - **Insert**-key ImGui menu to edit all settings live and save `mw3fix.ini`
+
+## Install on Windows
+
+1. Back up any existing `winhttp.dll` in the game folder (normally there is none there).
+2. Copy `winhttp.dll` and `mw3fix.ini` from this folder into the Steam MW3 game folder next to `iw5sp.exe` (the single-player listing).
+3. Launch the game from the **single-player listing** in Steam (campaign / Spec Ops). No launch options are required — Windows loads the local `winhttp.dll` automatically.
+4. Press **Insert** in-game to open the menu.
+
+The same `mw3fix.ini` keys apply:
+
+```ini
+fps=144
+fov=105
+weapon_fov=80
+sens_scale=0.1
+ultrawide=1
+aspect=0
+debug=0
+```
+
+## Uninstall
+
+Delete the copied `winhttp.dll` (and optionally `mw3fix.ini` / `mw3fix.log`) from the game folder.
+
+## Anti-cheat warning
+
+Use only with the single-player listing (`iw5sp.exe`), including campaign and Spec Ops co-op. Do **not** use in the separate PvP multiplayer listing (`iw5mp.exe`): that app is VAC-protected and modified DLLs / memory patches are bannable there.

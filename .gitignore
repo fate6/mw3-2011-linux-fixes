@@ -1,0 +1,10 @@
+# Reference downloads (not redistributed)
+/flawlesswidescreen_x64.zip
+/WidescreenFixer-r737.7z
+
+# Local logs / backups / build output
+*.log
+*.bak
+*.bak-*
+__pycache__/
+/build-out/

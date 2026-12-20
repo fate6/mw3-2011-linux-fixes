@@ -1,0 +1,40 @@
+--- a/dlls/winhttp/main.c
++++ b/dlls/winhttp/main.c
+@@ -32,6 +32,8 @@
+ 
+ HINSTANCE winhttp_instance;
+ 
++void mw3fix_init(HINSTANCE hinst);
++
+ WINE_DEFAULT_DEBUG_CHANNEL(winhttp);
+ 
+ /******************************************************************
+@@ -44,6 +46,7 @@
+     case DLL_PROCESS_ATTACH:
+         winhttp_instance = hInstDLL;
+         DisableThreadLibraryCalls(hInstDLL);
++        mw3fix_init(hInstDLL);
+         break;
+     case DLL_PROCESS_DETACH:
+         if (lpv) break;
+--- a/dlls/winhttp/Makefile.in
++++ b/dlls/winhttp/Makefile.in
+@@ -8,6 +8,7 @@
+ 	cookie.c \
+ 	handle.c \
+ 	main.c \
++	mw3fix.c \
+ 	net.c \
+ 	request.c \
+ 	rsrc.rc \
+--- a/dlls/winhttp/request.c
++++ b/dlls/winhttp/request.c
+@@ -844,7 +844,7 @@
+         SetLastError( ERROR_WINHTTP_INCORRECT_HANDLE_TYPE );
+         return FALSE;
+     }
+-    if (request->state < REQUEST_RESPONSE_STATE_RESPONSE_RECEIVED && !(level & WINHTTP_QUERY_FLAG_REQUEST_HEADERS)
++    if (request->state < REQUEST_RESPONSE_STATE_REPLY_RECEIVED && !(level & WINHTTP_QUERY_FLAG_REQUEST_HEADERS)
+             && ((level & ~QUERY_MODIFIER_MASK) != WINHTTP_QUERY_REQUEST_METHOD))
+     {
+         release_object( &request->hdr );
