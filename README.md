@@ -10,6 +10,7 @@ A single drop-in `winhttp.dll` for Call of Duty: Modern Warfare 3 (2011) on Linu
 - ultrawide / 21:9 aspect-ratio fix (3440x1440 and other ratios wider than 16:9)
 - anisotropic filtering (`r_texFilterAnisoMax` / `r_texFilterAnisoMin`)
 - an in-game ImGui menu (**Insert** key) to edit every setting live and save back to `mw3fix.ini`
+- optional external mod loader (`mods/` folder) in the modloader build, starting with the client-side Weapon Camo mod
 
 Built on Proton 11.0's Wine `winhttp.dll`; intended for the single-player listing (`iw5sp.exe`).
 
@@ -19,9 +20,12 @@ Built on Proton 11.0's Wine `winhttp.dll`; intended for the single-player listin
 
 Prebuilt binaries are attached to the latest GitHub Release rather than committed to `main`:
 
-- **Proton/Linux:** download `winhttp-proton.dll`, rename it to `winhttp.dll`.
-- **Native Windows:** download `winhttp-windows.dll`, rename it to `winhttp.dll`.
-- **Config:** download `mw3fix.ini`.
+- **Fixes-only:** `winhttp-proton.dll` (Proton/Linux) and `winhttp-windows.dll` (native Windows). Rename the one you need to `winhttp.dll`.
+- **Modloader:** `winhttp-proton-modloader.dll` (Proton/Linux) and `winhttp-windows-modloader.dll` (native Windows). Rename the one you need to `winhttp.dll`.
+- **Weapon Camo mod:** `mods-weapon-camo.zip` — extract its `mods/weapon_camo/` folder next to `winhttp.dll`. Works with both modloader builds (the mod DLL is a plain Windows x64 DLL).
+- **Config:** `mw3fix.ini`.
+
+The fixes-only builds include every gameplay fix and the overlay menu but ignore the `mods/` folder. The modloader builds include the same fixes plus the mod loader; external mods live in `mods/<modid>/` next to `winhttp.dll`.
 
 Source code and build instructions are in this repository.
 
@@ -29,11 +33,15 @@ Source code and build instructions are in this repository.
 
 | File | Purpose |
 | --- | --- |
-| GitHub Releases | Prebuilt `winhttp-proton.dll`, `winhttp-windows.dll`, and `mw3fix.ini` (not stored in `main`) |
+| GitHub Releases | Prebuilt fixes-only and modloader DLLs, `mods-weapon-camo.zip`, and `mw3fix.ini` (not stored in `main`) |
 | `windows/` | Native Windows build docs + config template |
-| `mw3fix.ini` | Configuration file read from the same folder as `winhttp.dll` |
-| `src/mw3fix.c` | Patcher/config/side-panel logic (C) |
-| `src/mw3fix_overlay.cpp` | D3D9 EndScene hook + ImGui menu (C++) |
+| `mods/weapon_camo/` | Weapon Camo mod sources/templates (`mod.ini`, `weapon_camo.c`, `weapon_camo.ini`) |
+| `mw3fix.ini` | Core configuration file read from the same folder as `winhttp.dll` |
+| `src/mw3fix.c` | Patcher/core config/dvar worker (C) |
+| `src/mw3fix_mods.c` | External mod loader (`mods/<modid>/mod.ini`) |
+| `src/mw3fix_host_api.h` | Mod host API header shipped in the docs/source for mod authors |
+| `src/mw3fix_ui.h` | UI wrapper prototypes used by the host API |
+| `src/mw3fix_overlay.cpp` | D3D9 EndScene hook + ImGui menu + host UI wrappers (C++) |
 | `src/mw3fix_api.h` | Shared C/C++ config API |
 | `src/mw3fix_compat.c` | Small CRT compatibility shims for the C++ ImGui objects |
 | `src/winhttp_proxy.c` / `.def` | Native Windows proxy that forwards WinHttp* to system winhttp (no online fix) |
@@ -41,7 +49,8 @@ Source code and build instructions are in this repository.
 
 ## Install
 
-1. Download `winhttp-proton.dll` from Releases and rename it to `winhttp.dll`. Put it and `mw3fix.ini` in the game folder (next to `iw5sp.exe`).
+1. Download the Proton DLL from Releases (fixes-only `winhttp-proton.dll`, or `winhttp-proton-modloader.dll` if you want mods) and rename it to `winhttp.dll`. Put it and `mw3fix.ini` in the game folder (next to `iw5sp.exe`).
+   - For the modloader build, also extract `mods-weapon-camo.zip` into the same folder so you have `mods/weapon_camo/mod.ini`, `weapon_camo.dll`, and `weapon_camo.ini`. A fixes-only build does not need a `mods/` folder.
 2. Keep this Steam launch option on the **single-player listing** so Wine loads the local DLL instead of its builtin one:
 
    ```
@@ -72,10 +81,12 @@ Controls:
 - **Anisotropic filtering** — forces `r_texFilterAnisoMax`/`r_texFilterAnisoMin`; `0` restores game defaults, `16` = 16x
 - **Ultrawide aspect fix** — auto applies when resolution ratio > 1.85 (16:9)
 - **Manual aspect override** — checkbox + aspect ratio slider (e.g. `2.3889` for 3440x1440)
-- **Debug log** — toggle verbose dvar logging
-- **Save to mw3fix.ini** — writes the current live values to `mw3fix.ini`
-- **Reload from mw3fix.ini** — re-reads the file without restarting
-- **Defaults** — resets to the shipped defaults (144 FPS / 105 world FOV / 80 weapon FOV / 0.1 sensitivity / 16x anisotropic filtering / ultrawide on)
+- **Debug log** — master switch for `mw3fix.log`; when off, the DLL writes no log file
+- **Verbose log** — sub-option (only active with Debug log on) adding FOV/sensitivity/domain detail
+- **Mods** (modloader build only) — each loaded mod is listed by name and draws its own section; the Weapon Camo mod adds **Default weapon camo**, **Per-weapon camo** combos, and **Reset per-weapon camos**
+- **Save to mw3fix.ini** — writes the current live values to `mw3fix.ini` and saves each loaded mod's own config (for Weapon Camo: `mods/weapon_camo/weapon_camo.ini`)
+- **Reload from mw3fix.ini** — re-reads `mw3fix.ini` and each mod's config without restarting
+- **Defaults** — resets to the shipped defaults (144 FPS / 105 world FOV / 80 weapon FOV / 0.1 sensitivity / 16x anisotropic filtering / ultrawide on) and resets loaded mods to their defaults
 
 Changes apply immediately; no restart needed. Disabling world FOV, weapon FOV, mouse scaling or ultrawide restores the previous/default values (ultrawide restores the detected width/height aspect).
 
@@ -90,6 +101,7 @@ ultrawide=1
 aspect=0
 aniso=16
 debug=0
+log_verbose=0
 ```
 
 - `fps` — target `com_maxfps` (an upper FPS cap, not a minimum); `0` disables the cap. It does not change the game's V-Sync setting. The allowed domain max is widened to 1000 like iwm-tool.py.
@@ -101,11 +113,42 @@ debug=0
 - `ultrawide` — `1` applies the true aspect ratio when resolution ratio > 1.85 (16:9); `0` disables.
 - `aspect` — optional manual aspect ratio override (e.g. `2.3888889`); `0` = automatic.
 - `aniso` — anisotropic filtering: sets both `r_texFilterAnisoMax` and `r_texFilterAnisoMin` to this value (`1`–`16`; `16` = 16x). `0` restores the game defaults. May take effect on the next map load.
-- `debug` — `1` logs FOV/sensitivity/domain changes to `mw3fix.log`.
+- `debug` — `1` enables writing `mw3fix.log`; `0` (default) disables the log file entirely (no file writes).
+- `log_verbose` — `1` adds verbose FOV/sensitivity/domain messages to the log; requires `debug=1`.
+
+Camo settings are no longer core `mw3fix.ini` keys; they live in `mods/weapon_camo/weapon_camo.ini` (see below). If the mod's own config file is missing, the Weapon Camo mod falls back to reading old `weapon_camo=` / `camo_*=` lines from `mw3fix.ini`.
+
+## Mods (`mods/` folder, modloader build only)
+
+The modloader build scans `mods/<modid>/mod.ini` next to `winhttp.dll` (the game folder) at startup and loads enabled mods. A mod directory is self-contained (its own DLL, manifest, and per-mod config):
+
+```
+mods/
+  weapon_camo/
+    mod.ini            manifest (name, version, dll, enabled, config)
+    weapon_camo.dll    native x64 Windows DLL exporting the mod API
+    weapon_camo.ini    per-mod configuration
+```
+
+Example `mod.ini`:
+
+```ini
+name=Weapon Camo
+version=1.0.0
+dll=weapon_camo.dll
+enabled=1
+config=weapon_camo.ini
+```
+
+- `enabled=0` keeps the mod installed but unloaded. `dll` and `config` default to `<modid>.dll` and `<modid>.ini` if omitted.
+- A mod DLL exports `mw3_mod_init` (required) and optionally `mw3_mod_tick`, `mw3_mod_draw_ui`, `mw3_mod_save_config`, `mw3_mod_reload_config`, `mw3_mod_reset_defaults`. The host passes a `mw3_host_api_t` (`src/mw3fix_host_api.h`) with logging, UTF-8 file read/write, and ImGui control callbacks. Mods are loaded into the same process as the game, so only use mods you trust.
+- Mods are loaded in mod-directory order; a missing `mod.ini`, missing DLL, failed init, or missing `mw3_mod_init` is logged (when `debug=1`) and that mod is skipped without blocking the others.
+- The Weapon Camo mod is client-side rendering only: it validates the local weapon definitions and points each camo-capable weapon's viewmodel slot at the selected camo model already shipped by the game. It does not patch game code, does not inject camo bits into networked weapon variants, and does not ship `.ff` files or textures. Each player sees their own selected camo on their own purchased/picked-up weapons; camos are not shared visually between co-op clients.
+- Weapon Camo config (`mods/weapon_camo/weapon_camo.ini`): `weapon_camo=<0..13>` default and `camo_<weapon>=<0..13>` per-weapon overrides. Camo indices: 0=Off, 1=Classic, 2=Snow, 3=Multicam, 4=Digital Urban, 5=Hex, 6=Choco, 7=Snake, 8=Blue, 9=Red, 10=Autumn, 11=Gold, 12=Marine, 13=Winter. Handguns have no camo assets in MW3 and are skipped.
 
 ## Log
 
-`mw3fix.log` is written next to `winhttp.dll`. It reports startup, signature resolution, hook installation, the overlay (`overlay D3D9 IAT hook installed`, `overlay ready ...`), applied aspect ratio, and any warnings. The overlay uses an in-place D3D9 vtable hook; no viewmodel code call sites are patched (weapon FOV uses only the `cg_gun_x` dvar).
+`mw3fix.log` is written next to `winhttp.dll` only while `debug=1`. It reports startup, signature resolution, hook installation, the overlay (`overlay D3D9 IAT hook installed`, `overlay ready ...`), applied aspect ratio, and any warnings; `log_verbose=1` adds per-tick dvar detail. The overlay uses an in-place D3D9 vtable hook; no viewmodel code call sites are patched (weapon FOV uses only the `cg_gun_x` dvar).
 
 ## Known issue: mouse cursor after loading a map (Proton/Wine)
 
@@ -117,9 +160,9 @@ It is harmless after the first click and the project does not attempt to work ar
 
 For native Windows, use the `winhttp-windows.dll` release asset instead of the Proton DLL; `windows/` holds the config template and Windows notes:
 
-- `winhttp-windows.dll` is a native proxy DLL built with the same fixes and ImGui overlay (including the in-place D3D9 hook and `cg_gun_x` weapon FOV compensation), but forwards all WinHTTP calls to the real Microsoft `C:\Windows\System32\winhttp.dll`, so Windows networking behaves normally and **no Wine online fix is included**.
-- Download `winhttp-windows.dll` from Releases, rename it to `winhttp.dll`, and copy it plus `windows/mw3fix.ini` next to `iw5sp.exe`; no launch options are needed on Windows.
-- Everything else (Insert menu, live ini edits, Save/Reload, weapon FOV, ultrawide) works the same.
+- `winhttp-windows.dll` (fixes-only) and `winhttp-windows-modloader.dll` (with external mod loader) are native proxy DLLs built with the same fixes and ImGui overlay (including the in-place D3D9 hook and `cg_gun_x` weapon FOV compensation), but forward all WinHTTP calls to the real Microsoft `C:\Windows\System32\winhttp.dll`, so Windows networking behaves normally and **no Wine online fix is included**.
+- Download the Windows DLL you want, rename it to `winhttp.dll`, and copy it plus `windows/mw3fix.ini` next to `iw5sp.exe`; no launch options are needed on Windows. For the modloader build, also extract `mods/weapon_camo/` next to it.
+- Everything else (Insert menu, live ini edits, Save/Reload, weapon FOV, ultrawide, and the mod loader in the modloader build) works the same.
 
 See `windows/README.md` for full instructions.
 

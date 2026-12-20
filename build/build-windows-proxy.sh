@@ -6,6 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$ROOT/build-out/windows}"
 mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
 
 CC=x86_64-w64-mingw32-gcc
 CXX=x86_64-w64-mingw32-g++
@@ -16,6 +17,7 @@ CFLAGS="-O2 $MODFLAG -D_UCRT -D__USE_MINGW_ANSI_STDIO=0 -DUNICODE -D_UNICODE -DW
 CXXFLAGS="-O2 $MODFLAG -fno-exceptions -fno-rtti -D_UCRT -D__USE_MINGW_ANSI_STDIO=0 -DUNICODE -D_UNICODE -DWIN32_LEAN_AND_MEAN -DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD -DMW3FIX_WINDOWS_PROXY $INC"
 
 $CC $CFLAGS -c "$ROOT/src/mw3fix.c" -o "$OUT/mw3fix.o"
+$CC $CFLAGS -c "$ROOT/src/mw3fix_mods.c" -o "$OUT/mw3fix_mods.o"
 $CC $CFLAGS -c "$ROOT/src/mw3fix_compat.c" -o "$OUT/mw3fix_compat.o"
 $CC $CFLAGS -c "$ROOT/src/winhttp_proxy.c" -o "$OUT/winhttp_proxy.o"
 $CXX $CXXFLAGS -c "$ROOT/src/mw3fix_overlay.cpp" -o "$OUT/mw3fix_overlay.o"
@@ -28,11 +30,21 @@ $CXX $CXXFLAGS -c "$ROOT/src/imgui/backends/imgui_impl_dx9.cpp" -o "$OUT/imgui_i
 
 cd "$OUT"
 $CXX -shared -s -o winhttp.dll \
-    winhttp_proxy.o mw3fix.o mw3fix_overlay.o mw3fix_compat.o \
+    winhttp_proxy.o mw3fix.o mw3fix_mods.o mw3fix_overlay.o mw3fix_compat.o \
     imgui.o imgui_draw.o imgui_tables.o imgui_widgets.o \
     imgui_impl_win32.o imgui_impl_dx9.o \
     "$ROOT/src/winhttp_proxy.def" \
     -ld3d9 -luser32 -lgdi32 -lshell32 -ldwmapi -lucrtbase \
     -static-libgcc -static-libstdc++
+
+if [ "${MW3FIX_MODLOADER:-0}" = "1" ]; then
+    mkdir -p "$OUT/mods/weapon_camo"
+    $CC -O2 -shared -s -D_UCRT -D__USE_MINGW_ANSI_STDIO=0 -DUNICODE -D_UNICODE \
+        -DWIN32_LEAN_AND_MEAN -I"$ROOT/src" \
+        "$ROOT/mods/weapon_camo/weapon_camo.c" -o "$OUT/mods/weapon_camo/weapon_camo.dll" \
+        -lucrtbase -static-libgcc
+    cp "$ROOT/mods/weapon_camo/mod.ini" "$OUT/mods/weapon_camo/mod.ini"
+    cp "$ROOT/mods/weapon_camo/weapon_camo.ini" "$OUT/mods/weapon_camo/weapon_camo.ini"
+fi
 
 echo "Built $OUT/winhttp.dll"

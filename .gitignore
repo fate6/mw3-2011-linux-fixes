@@ -12,3 +12,4 @@ __pycache__/
 # Prebuilt binaries are shipped as GitHub Release assets, not committed to main
 /winhttp.dll
 /windows/winhttp.dll
+/mods/**/*.dll

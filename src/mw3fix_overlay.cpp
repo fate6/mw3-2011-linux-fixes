@@ -25,6 +25,8 @@
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx9.h"
 #include "mw3fix_api.h"
+#include "mw3fix_mods.h"
+#include "mw3fix_ui.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -269,9 +271,10 @@ static HRESULT STDMETHODCALLTYPE hook_EndScene(IDirect3DDevice9 *device)
 
             ImGui::SetNextWindowPos(ImVec2(80.0f, 80.0f), ImGuiCond_FirstUseEver);
             ImGui::SetNextWindowSize(ImVec2(640.0f, 700.0f), ImGuiCond_FirstUseEver);
-            ImGui::Begin("MW3 2011 Linux Fix  (Insert: toggle)");
+            ImGui::Begin("MW3 2011 Fix - " MW3FIX_EDITION " Edition  (Insert: toggle)");
 
-            ImGui::TextUnformatted("Changes apply live. Save writes mw3fix.ini.");
+            ImGui::TextDisabled("Version " MW3FIX_VERSION);
+            ImGui::TextUnformatted("Changes apply live. Save writes mw3fix.ini and mod configs.");
             ImGui::SeparatorText("Performance / View");
 
             ImGui::SliderInt("Max FPS (0 = off)", &cfg.fps, 0, 300);
@@ -333,75 +336,19 @@ static HRESULT STDMETHODCALLTYPE hook_EndScene(IDirect3DDevice9 *device)
                 }
             }
 
-#ifdef MW3FIX_MODLOADER
-            ImGui::SeparatorText("Enhancements (modloader)");
-            {
-                static const char *camo_names[] = {
-                    "Off", "Classic", "Snow", "Multicam", "Digital Urban", "Hex",
-                    "Choco", "Snake", "Blue", "Red", "Autumn", "Gold",
-                    "Marine", "Winter"
-                };
-                int value = cfg.weapon_camo;
-                if (value < 0) value = 0;
-                if (value > 13) value = 13;
-                if (ImGui::Combo("Default weapon camo", &value, camo_names, IM_ARRAYSIZE(camo_names)))
-                    cfg.weapon_camo = value;
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Default camo for weapons without a per-weapon override.\n"
-                                      "Picked-up/dropped weapons keep their existing camo.\n"
-                                      "Survival/mission camo availability depends on loaded assets.\n"
-                                      "0 = off.");
-            }
-            {
-                static const char *override_names[] = {
-                    "Default", "Off", "Classic", "Snow", "Multicam", "Digital Urban", "Hex",
-                    "Choco", "Snake", "Blue", "Red", "Autumn", "Gold",
-                    "Marine", "Winter"
-                };
-                int count = mw3fix_camo_count();
-                ImGui::SeparatorText("Per-weapon camo (saved in mw3fix.ini)");
-                if (count == 0)
-                {
-                    ImGui::TextWrapped("No camo-capable weapons loaded yet. Enter Survival or a mission, then reopen this menu.");
-                }
-                else
-                {
-                    ImGui::BeginChild("weapon_camo_list", ImVec2(0.0f, 190.0f), true);
-                    for (int i = 0; i < count; i++)
-                    {
-                        char raw[64], disp[64], label[96];
-                        int ov = -1;
-                        if (!mw3fix_camo_info(i, raw, sizeof(raw), &ov)) continue;
-                        if (strncmp(raw, "iw5_", 4) == 0) snprintf(disp, sizeof(disp), "%s", raw + 4);
-                        else snprintf(disp, sizeof(disp), "%s", raw);
-                        {
-                            size_t dl = strlen(disp);
-                            if (dl > 3 && strcmp(disp + dl - 3, "_mp") == 0) disp[dl - 3] = 0;
-                        }
-                        snprintf(label, sizeof(label), "%s##camo%d", disp, i);
-                        int sel = ov < 0 ? 0 : (ov > 13 ? 14 : ov + 1);
-                        ImGui::SetNextItemWidth(230.0f);
-                        ImGui::PushID(i);
-                        if (ImGui::Combo(label, &sel, override_names, IM_ARRAYSIZE(override_names)))
-                        {
-                            int nv = sel == 0 ? -1 : sel - 1;
-                            mw3fix_camo_set_override(i, nv);
-                        }
-                        ImGui::PopID();
-                    }
-                    ImGui::EndChild();
-                    if (ImGui::Button("Reset per-weapon camos"))
-                        mw3fix_camo_reset_overrides();
-                    if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("Removes all per-weapon entries; every weapon follows the default camo.");
-                }
-            }
-#endif
+            mw3fix_mods_draw_ui();
 
             {
                 bool enabled = cfg.debug != 0;
                 if (ImGui::Checkbox("Debug log", &enabled))
                     cfg.debug = enabled ? 1 : 0;
+                ImGui::BeginDisabled(!enabled);
+                bool verbose = cfg.log_verbose != 0;
+                if (ImGui::Checkbox("Verbose log", &verbose))
+                    cfg.log_verbose = verbose ? 1 : 0;
+                ImGui::EndDisabled();
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Adds verbose FOV/sensitivity/domain details to mw3fix.log.");
             }
 
             if (memcmp(&cfg, &orig, sizeof(cfg)) != 0)
@@ -410,15 +357,18 @@ static HRESULT STDMETHODCALLTYPE hook_EndScene(IDirect3DDevice9 *device)
             ImGui::Separator();
             if (ImGui::Button("Save to mw3fix.ini"))
             {
-                g_save_notice_ok = mw3fix_save_config_to_ini();
+                int ok = mw3fix_save_config_to_ini();
+                mw3fix_mods_save_configs();
+                g_save_notice_ok = ok;
                 g_save_notice_until = ImGui::GetTime() + 2.5;
-                overlay_log(g_save_notice_ok ? "mw3fix: overlay saved mw3fix.ini\n"
-                                             : "mw3fix: overlay failed to save mw3fix.ini\n");
+                overlay_log(ok ? "mw3fix: overlay saved mw3fix.ini and mod configs\n"
+                               : "mw3fix: overlay failed to save mw3fix.ini\n");
             }
             ImGui::SameLine();
             if (ImGui::Button("Reload from mw3fix.ini"))
             {
                 g_reload_notice_ok = mw3fix_reload_config_from_ini();
+                mw3fix_mods_reload_configs();
                 g_reload_notice_until = ImGui::GetTime() + 2.5;
             }
             ImGui::SameLine();
@@ -431,12 +381,10 @@ static HRESULT STDMETHODCALLTYPE hook_EndScene(IDirect3DDevice9 *device)
                 cfg.ultrawide = 1;
                 cfg.aspect_override = 0.0f;
                 cfg.aniso = 16;
-                cfg.weapon_camo = 0;
                 cfg.debug = 0;
+                cfg.log_verbose = 0;
                 mw3fix_set_config(&cfg);
-#ifdef MW3FIX_MODLOADER
-                mw3fix_camo_reset_overrides();
-#endif
+                mw3fix_mods_reset_defaults();
             }
 
             if (ImGui::GetTime() < g_save_notice_until)
@@ -832,4 +780,102 @@ int mw3fix_overlay_early_init(void)
     }
     overlay_log("mw3fix: overlay: Direct3DCreate9 not found in imports");
     return 0;
+}
+
+/* ---- Host UI API for external mods (see mw3fix_ui.h) ---- */
+extern "C" {
+
+void mw3fix_ui_separator_text(const char *label)
+{
+    ImGui::SeparatorText(label ? label : "");
+}
+
+void mw3fix_ui_text(const char *text)
+{
+    ImGui::TextUnformatted(text ? text : "");
+}
+
+void mw3fix_ui_text_disabled(const char *text)
+{
+    ImGui::TextDisabled("%s", text ? text : "");
+}
+
+void mw3fix_ui_text_wrapped(const char *text)
+{
+    ImGui::TextWrapped("%s", text ? text : "");
+}
+
+int mw3fix_ui_checkbox(const char *label, int *value)
+{
+    bool checked = value ? (*value != 0) : false;
+    if (!ImGui::Checkbox(label ? label : "", &checked)) return 0;
+    if (value) *value = checked ? 1 : 0;
+    return 1;
+}
+
+int mw3fix_ui_combo(const char *label, int *current, const char *const *items, int count)
+{
+    if (!current || !items || count <= 0) return 0;
+    return ImGui::Combo(label ? label : "", current, items, count) ? 1 : 0;
+}
+
+int mw3fix_ui_button(const char *label)
+{
+    return ImGui::Button(label ? label : "") ? 1 : 0;
+}
+
+int mw3fix_ui_slider_int(const char *label, int *value, int min_value, int max_value,
+                         const char *fmt)
+{
+    if (!value) return 0;
+    return ImGui::SliderInt(label ? label : "", value, min_value, max_value,
+                            fmt && fmt[0] ? fmt : "%d") ? 1 : 0;
+}
+
+void mw3fix_ui_same_line(void)
+{
+    ImGui::SameLine();
+}
+
+void mw3fix_ui_tooltip(const char *text)
+{
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", text ? text : "");
+}
+
+void mw3fix_ui_set_next_item_width(float width)
+{
+    ImGui::SetNextItemWidth(width);
+}
+
+void mw3fix_ui_begin_child(const char *id, float width, float height)
+{
+    ImGui::BeginChild(id ? id : "", ImVec2(width, height), true);
+}
+
+void mw3fix_ui_end_child(void)
+{
+    ImGui::EndChild();
+}
+
+void mw3fix_ui_begin_disabled(int disabled)
+{
+    ImGui::BeginDisabled(disabled != 0);
+}
+
+void mw3fix_ui_end_disabled(void)
+{
+    ImGui::EndDisabled();
+}
+
+void mw3fix_ui_push_id(int id)
+{
+    ImGui::PushID(id);
+}
+
+void mw3fix_ui_pop_id(void)
+{
+    ImGui::PopID();
+}
+
 }
