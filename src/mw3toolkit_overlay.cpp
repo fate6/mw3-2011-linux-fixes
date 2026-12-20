@@ -25,6 +25,7 @@
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx9.h"
 #include "mw3toolkit_api.h"
+#include "mw3toolkit_gfx.h"
 #include "mw3toolkit_mods.h"
 #include "mw3toolkit_ui.h"
 
@@ -53,6 +54,7 @@ static void *g_d3d9_orig_vtable[D3D9_VTBL_COUNT];
 static void *g_device_vtable[DEV9_VTBL_COUNT];
 static void *g_patched_d3d9_vtable;
 static void *g_patched_device_vtable;
+static void overlay_logf(const char *fmt, ...);
 
 static IDirect3DDevice9 *g_overlay_device;
 static HWND g_game_hwnd;
@@ -71,8 +73,130 @@ static volatile LONG g_device_created;
 static volatile LONG g_frame_rendered;
 static bool g_device_hooked;
 
+struct gfx_tex_request
+{
+    const unsigned char *pixels;
+    int width;
+    int height;
+    int levels;
+    void *result;
+    int active;
+};
+static CRITICAL_SECTION g_gfx_lock;
+static volatile LONG g_gfx_lock_init;
+static HANDLE g_gfx_event;
+static struct gfx_tex_request g_gfx_request;
+
+static void ensure_gfx_lock(void)
+{
+    if (InterlockedCompareExchange(&g_gfx_lock_init, 1, 0) == 0)
+    {
+        InitializeCriticalSection(&g_gfx_lock);
+        g_gfx_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+        InterlockedExchange(&g_gfx_lock_init, 2);
+        return;
+    }
+    while (InterlockedCompareExchange(&g_gfx_lock_init, 2, 2) != 2) Sleep(0);
+}
+
+static void process_pending_texture(IDirect3DDevice9 *device)
+{
+    const unsigned char *pixels;
+    int width, height, levels, y;
+    IDirect3DTexture9 *tex = NULL;
+    HRESULT hr;
+    D3DLOCKED_RECT lr;
+
+    if (!device || InterlockedCompareExchange(&g_gfx_lock_init, 2, 2) != 2) return;
+    EnterCriticalSection(&g_gfx_lock);
+    if (!g_gfx_request.active)
+    {
+        LeaveCriticalSection(&g_gfx_lock);
+        return;
+    }
+    pixels = g_gfx_request.pixels;
+    width = g_gfx_request.width;
+    height = g_gfx_request.height;
+    levels = g_gfx_request.levels;
+    LeaveCriticalSection(&g_gfx_lock);
+
+    hr = device->CreateTexture((UINT)width, (UINT)height, (UINT)levels, 0,
+                               D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &tex, NULL);
+    if (SUCCEEDED(hr) && tex)
+    {
+        ZeroMemory(&lr, sizeof(lr));
+        if (SUCCEEDED(tex->LockRect(0, &lr, NULL, 0)))
+        {
+            for (y = 0; y < height; y++)
+            {
+                memcpy((unsigned char *)lr.pBits + (size_t)y * lr.Pitch,
+                       pixels + (size_t)y * width * 4, (size_t)width * 4);
+            }
+            tex->UnlockRect(0);
+            overlay_logf("mw3toolkit: gfx: created texture %dx%d levels=%d -> %p",
+                         width, height, levels, (void *)tex);
+        }
+        else
+        {
+            overlay_logf("mw3toolkit: gfx: texture LockRect failed hr=0x%08lx", (unsigned long)hr);
+            tex->Release();
+            tex = NULL;
+        }
+    }
+    else
+    {
+        overlay_logf("mw3toolkit: gfx: CreateTexture %dx%d failed hr=0x%08lx",
+                     width, height, (unsigned long)hr);
+    }
+
+    EnterCriticalSection(&g_gfx_lock);
+    g_gfx_request.result = tex;
+    g_gfx_request.active = 0;
+    LeaveCriticalSection(&g_gfx_lock);
+    if (g_gfx_event) SetEvent(g_gfx_event);
+}
+
+extern "C" void *mw3toolkit_gfx_create_texture_bgra(const unsigned char *pixels,
+                                                     int width, int height, int levels)
+{
+    void *result = NULL;
+    DWORD wait_result;
+
+    if (!pixels || width <= 0 || height <= 0 || width > 4096 || height > 4096 ||
+        levels <= 0 || levels > 16)
+        return NULL;
+    if (!g_overlay_device || !g_device_hooked) return NULL;
+    ensure_gfx_lock();
+    if (!g_gfx_event) return NULL;
+
+    EnterCriticalSection(&g_gfx_lock);
+    if (g_gfx_request.active)
+    {
+        LeaveCriticalSection(&g_gfx_lock);
+        return NULL;
+    }
+    g_gfx_request.pixels = pixels;
+    g_gfx_request.width = width;
+    g_gfx_request.height = height;
+    g_gfx_request.levels = levels;
+    g_gfx_request.result = NULL;
+    g_gfx_request.active = 1;
+    ResetEvent(g_gfx_event);
+    LeaveCriticalSection(&g_gfx_lock);
+
+    wait_result = WaitForSingleObject(g_gfx_event, 2000);
+    EnterCriticalSection(&g_gfx_lock);
+    if (wait_result == WAIT_OBJECT_0 && !g_gfx_request.active)
+        result = g_gfx_request.result;
+    else
+        overlay_logf("mw3toolkit: gfx: texture creation timed out waiting for render thread");
+    LeaveCriticalSection(&g_gfx_lock);
+    return result;
+}
+
 static LRESULT CALLBACK overlay_wndproc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 static HRESULT STDMETHODCALLTYPE hook_Reset(IDirect3DDevice9 *device, D3DPRESENT_PARAMETERS *params);
+static void overlay_logf(const char *fmt, ...);
 
 static void overlay_log(const char *text)
 {
@@ -237,6 +361,7 @@ static void poll_menu_key(IDirect3DDevice9 *device)
 
 static HRESULT STDMETHODCALLTYPE hook_EndScene(IDirect3DDevice9 *device)
 {
+    process_pending_texture(device);
     if (!g_frame_rendered)
     {
         g_frame_rendered = 1;

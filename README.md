@@ -36,12 +36,14 @@ Source code and build instructions are in this repository.
 | GitHub Releases | Prebuilt fixes-only and modloader DLLs, `mw3-toolkit-weapon-camo.zip`, and `mw3toolkit.ini` (not stored in `main`) |
 | `windows/` | Native Windows build docs + config template |
 | `mods/weapon_camo/` | Weapon Camo mod sources/templates (`mod.ini`, `weapon_camo.c`, `weapon_camo.ini`) |
+| `mods/amethyst_camo/`, `mods/sapphire_camo/`, `mods/joono_wrap/` | Example data-only custom camo mods (DDS textures + `camo.ini`) |
 | `mw3toolkit.ini` | Core configuration file read from the same folder as `winhttp.dll` |
 | `src/mw3toolkit.c` | Patcher/core config/dvar worker (C) |
 | `src/mw3toolkit_mods.c` | External mod loader (`mods/<modid>/mod.ini`) |
 | `src/mw3toolkit_host_api.h` | Mod host API header shipped in the docs/source for mod authors |
 | `src/mw3toolkit_ui.h` | UI wrapper prototypes used by the host API |
 | `src/mw3toolkit_overlay.cpp` | D3D9 EndScene hook + ImGui menu + host UI wrappers (C++) |
+| `src/mw3toolkit_gfx.h` | Host API header for render-thread D3D9 texture creation from data mods |
 | `src/mw3toolkit_api.h` | Shared C/C++ config API |
 | `src/mw3toolkit_compat.c` | Small CRT compatibility shims for the C++ ImGui objects |
 | `src/winhttp_proxy.c` / `.def` | Native Windows proxy that forwards WinHttp* to system winhttp (no online fix) |
@@ -146,7 +148,33 @@ config=weapon_camo.ini
 - A mod DLL exports `mw3_mod_init` (required) and optionally `mw3_mod_tick`, `mw3_mod_draw_ui`, `mw3_mod_save_config`, `mw3_mod_reload_config`, `mw3_mod_reset_defaults`. The host passes a `mw3_host_api_t` (`src/mw3toolkit_host_api.h`) with logging, UTF-8 file read/write, and ImGui control callbacks. Mods are loaded into the same process as the game, so only use mods you trust.
 - Mods are loaded in mod-directory order; a missing `mod.ini`, missing DLL, failed init, or missing `mw3_mod_init` is logged (when `debug=1`) and that mod is skipped without blocking the others.
 - The Weapon Camo mod is client-side rendering only: it validates the local weapon definitions and points each camo-capable weapon's viewmodel slot at the selected camo model already shipped by the game. It does not patch game code, does not inject camo bits into networked weapon variants, and does not ship `.ff` files or textures. Each player sees their own selected camo on their own purchased/picked-up weapons; camos are not shared visually between co-op clients.
-- Weapon Camo config (`mods/weapon_camo/weapon_camo.ini`): `weapon_camo=<0..13>` default and `camo_<weapon>=<0..13>` per-weapon overrides. Camo indices: 0=Off, 1=Classic, 2=Snow, 3=Multicam, 4=Digital Urban, 5=Hex, 6=Choco, 7=Snake, 8=Blue, 9=Red, 10=Autumn, 11=Gold, 12=Marine, 13=Winter. Handguns have no camo assets in MW3 and are skipped.
+- Weapon Camo config (`mods/weapon_camo/weapon_camo.ini`): `weapon_camo=<0..16>` default and `camo_<weapon>=<0..16>` per-weapon overrides. Stock camo indices: 0=Off, 1=Classic, 2=Snow, 3=Multicam, 4=Digital Urban, 5=Hex, 6=Choco, 7=Snake, 8=Blue, 9=Red, 10=Autumn, 11=Gold, 12=Marine, 13=Winter. Data-mod camo IDs follow: 14=Amethyst, 15=Sapphire, 16=Joono (when their data mods are installed). Handguns have no camo assets in MW3 and are skipped.
+- Stock camo pointer changes update the held first-person viewmodel after swapping weapons and back; data-mod camos and menus use the same client-side viewmodel-only behavior. Each player sees only their own selected camo.
+
+### Data-only custom camo mods (`type=data`)
+
+A data mod has **no DLL**: `mod.ini` sets `type=data`, usually `config=camo.ini`, and `camo.ini` defines a custom camo ID, display name, base material, and DDS textures. The host scans data mods first so the Weapon Camo code mod can enumerate them; they appear in the overlay camo menus after Winter.
+
+```ini
+# mods/amethyst_camo/mod.ini
+name=Amethyst Camo
+version=1.0.0
+type=data
+enabled=1
+config=camo.ini
+
+# mods/amethyst_camo/camo.ini
+id=14
+name=Amethyst
+base_camo=11
+color_texture=textures/amethyst_col.dds
+spec_texture=textures/amethyst_spec.dds
+```
+
+- `id` must be 14..31 and unique; `name` is the menu label; `base_camo` selects the stock material (0 = plain/off material, 1 = Classic, 11 = Gold; custom textures are patched onto that model/material).
+- `color_texture` and `spec_texture` are uncompressed 32-bit BGRA DDS files (up to 4096×4096; Joono uses 1024×1024). `keep_spec=1` leaves the base material's stock specular map instead of replacing it; `keep_detail=1` leaves the stock detail layer instead of using the neutral mid-gray detail texture.
+- Bundled examples: `mods/amethyst_camo/` (id 14, purple metallic on Gold), `mods/sapphire_camo/` (id 15, blue metallic on Gold), and `mods/joono_wrap/` (id 16, 8×8 repeat sticker wrap on Classic with neutral gray detail and matte spec). Copy the folders into the game's `mods/` directory (the modloader build loads them automatically).
+- Data mods are loaded before code mods and are purely client-side rendering; they ship no `.ff`/game assets and never touch networked weapon variants.
 
 ## Log
 

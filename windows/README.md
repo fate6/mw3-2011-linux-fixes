@@ -41,6 +41,9 @@ The modloader variants additionally load external mods from `mods/<modid>/` next
          mod.ini
          weapon_camo.dll
          weapon_camo.ini
+       amethyst_camo/    (optional data-only custom camos from this repo:
+       sapphire_camo/     mod.ini + camo.ini + DDS textures, no DLL)
+       joono_wrap/
    ```
 
 4. Launch the game from the **single-player listing** in Steam (campaign / Spec Ops). No launch options are required — Windows loads the local `winhttp.dll` automatically.
@@ -70,7 +73,7 @@ camo_iw5_acr_mp=11
 camo_iw5_spas12_mp=11
 ```
 
-`weapon_camo` is the default (`0` Off, `1` Classic, `2` Snow, `3` Multicam, `4` Digital Urban, `5` Hex, `6` Choco, `7` Snake, `8` Blue, `9` Red, `10` Autumn, `11` Gold, `12` Marine, `13` Winter); `camo_<weapon>` overrides per weapon. Handguns have no camo assets in MW3. Camos are client-side and per player: in co-op each player sees only their own selected camo on their own weapons. Both co-op players should run the same version/build to avoid gameplay desync.
+`weapon_camo` is the default (`0` Off, `1` Classic, `2` Snow, `3` Multicam, `4` Digital Urban, `5` Hex, `6` Choco, `7` Snake, `8` Blue, `9` Red, `10` Autumn, `11` Gold, `12` Marine, `13` Winter, plus data-mod IDs `14` Amethyst, `15` Sapphire, `16` Joono when those data mods are installed); `camo_<weapon>` overrides per weapon. Handguns have no camo assets in MW3. Camos are client-side and per player: in co-op each player sees only their own selected camo on their own weapons. Stock/model camo changes update the held viewmodel after swapping weapons and back. Both co-op players should run the same version/build to avoid gameplay desync.
 
 ## Uninstall
 

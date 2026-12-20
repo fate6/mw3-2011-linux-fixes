@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#define MW3_MOD_API_VERSION 1
+#define MW3_MOD_API_VERSION 2
 
 typedef struct mw3_host_api
 {
@@ -40,6 +40,18 @@ typedef struct mw3_host_api
     void (*ui_end_disabled)(void);
     void (*ui_push_id)(int id);
     void (*ui_pop_id)(void);
+
+    /* Graphics helper: creates an IDirect3DTexture9 from a top-down BGRA8
+     * pixel buffer on the game's render thread. Returns the texture pointer
+     * (usable as GfxImage.texture) or NULL if the D3D9 device is unavailable. */
+    void *(*create_texture_bgra)(const unsigned char *pixels, int width, int height,
+                                  int levels);
+
+    /* External data-mod registry (mod.ini type=data). data_mod_get copies the
+     * mod's ID, display name, directory and absolute config path. */
+    int (*data_mod_count)(void);
+    int (*data_mod_get)(int index, char *id, int id_cap, char *name, int name_cap,
+                        char *dir, int dir_cap, char *config, int config_cap);
 } mw3_host_api_t;
 
 typedef int (*mw3_mod_init_fn)(const mw3_host_api_t *api, const char *mod_dir,
