@@ -1,5 +1,5 @@
 /*
- * mw3fix.c - Modern Warfare 3 (2011) x64 helper embedded in Proton's winhttp.dll
+ * mw3toolkit.c - Modern Warfare 3 (2011) x64 helper embedded in Proton's winhttp.dll
  *
  * Provides:
  *   - the winhttp state-check workaround (in request.c)
@@ -7,8 +7,8 @@
  *   - anisotropic filtering via r_texFilterAnisoMax / r_texFilterAnisoMin
  *   - ultrawide aspect-ratio fix (3440x1440 / 21:9 etc.)
  *
- * Config file: mw3fix.ini next to winhttp.dll
- * Log file:    mw3fix.log  next to winhttp.dll
+ * Config file: mw3toolkit.ini next to winhttp.dll
+ * Log file:    mw3toolkit.log  next to winhttp.dll
  *
  * The game-patching logic is derived from sperm's public iwm-tool.py,
  * Flawless Widescreen's MW3 module and the MW3 x64 reverse-engineering notes
@@ -24,8 +24,8 @@
 #include <wchar.h>
 
 #include "windows.h"
-#include "mw3fix_api.h"
-#include "mw3fix_mods.h"
+#include "mw3toolkit_api.h"
+#include "mw3toolkit_mods.h"
 
 #define PATH_LEN 1024
 
@@ -35,6 +35,7 @@ static wchar_t g_log_path[PATH_LEN];
 static int g_debug;
 static int g_log_verbose;
 static LONG g_started;
+static int g_config_migrated;
 
 static struct mw3_config g_cfg;
 static int g_overlay_iat_status;
@@ -234,12 +235,12 @@ static float clamp_float(float v, float lo, float hi)
     return v;
 }
 
-void mw3fix_get_config(struct mw3_config *out)
+void mw3toolkit_get_config(struct mw3_config *out)
 {
     if (out) *out = g_cfg;
 }
 
-void mw3fix_set_config(const struct mw3_config *in)
+void mw3toolkit_set_config(const struct mw3_config *in)
 {
     struct mw3_config c;
 
@@ -261,7 +262,7 @@ void mw3fix_set_config(const struct mw3_config *in)
     g_log_verbose = c.log_verbose;
 }
 
-int mw3fix_save_config_to_ini(void)
+int mw3toolkit_save_config_to_ini(void)
 {
     char buf[8192];
     int n;
@@ -270,11 +271,11 @@ int mw3fix_save_config_to_ini(void)
 
     if (!g_ini_path[0]) return 0;
     n = snprintf(buf, sizeof(buf),
-        "# MW3 2011 Fix configuration (mw3fix.ini next to winhttp.dll)\r\n"
+        "# MW3 2011 Toolkit configuration (mw3toolkit.ini next to winhttp.dll)\r\n"
         "# 0 disables fps / fov / weapon_fov / sens_scale / ultrawide / aniso.\r\n"
         "# weapon_fov: viewmodel zoom via cg_gun_x pullback; 0 = follow world FOV (off).\r\n"
         "# aniso: anisotropic filtering 1..16 (r_texFilterAnisoMax/Min); 0 = game default.\r\n"
-        "# debug: 1 enables writing mw3fix.log; 0 disables the log file entirely.\r\n"
+        "# debug: 1 enables writing mw3toolkit.log; 0 disables the log file entirely.\r\n"
         "# log_verbose: 1 adds FOV/sensitivity/domain detail to the log (requires debug=1).\r\n"
         "fps=%d\r\n"
         "fov=%.3f\r\n"
@@ -299,11 +300,11 @@ int mw3fix_save_config_to_ini(void)
         return 0;
     }
     CloseHandle(h);
-    log_msg("mw3fix: config saved via API/overlay");
+    log_msg("mw3toolkit: config saved via API/overlay");
     return 1;
 }
 
-int mw3fix_reload_config_from_ini(void)
+int mw3toolkit_reload_config_from_ini(void)
 {
     struct mw3_config tmp;
     DWORD attr;
@@ -312,12 +313,12 @@ int mw3fix_reload_config_from_ini(void)
     attr = GetFileAttributesW(g_ini_path);
     if (attr == INVALID_FILE_ATTRIBUTES) return 0;
     load_config(&tmp);
-    mw3fix_set_config(&tmp);
-    log_msg("mw3fix: config reloaded from ini");
+    mw3toolkit_set_config(&tmp);
+    log_msg("mw3toolkit: config reloaded from ini");
     return 1;
 }
 
-void mw3fix_log_str(const char *text)
+void mw3toolkit_log_str(const char *text)
 {
     log_msg("%s", text ? text : "");
 }
@@ -474,13 +475,13 @@ static void resolve_aspect(struct mw3_state *st)
         st->aspect.aspect_copy && st->aspect.temp_aspect)
     {
         st->aspect.resolved = 1;
-        log_msg("mw3fix: aspect globals resolved: w=%p h=%p aspect=%p copy=%p temp=%p",
+        log_msg("mw3toolkit: aspect globals resolved: w=%p h=%p aspect=%p copy=%p temp=%p",
                 st->aspect.width, st->aspect.height, st->aspect.aspect,
                 st->aspect.aspect_copy, st->aspect.temp_aspect);
     }
     else
     {
-        log_msg("mw3fix: WARNING: aspect signature scan failed (aspect fix disabled)");
+        log_msg("mw3toolkit: WARNING: aspect signature scan failed (aspect fix disabled)");
     }
 }
 
@@ -491,11 +492,11 @@ static void resolve_dvars(struct mw3_state *st)
     p = find_pattern(st, "48 89 5C 24 18 57 48 83 EC 20 48 89 6C 24 30 48 8B F9");
     if (!p)
     {
-        log_msg("mw3fix: WARNING: Dvar_FindVar signature not found (dvar features disabled)");
+        log_msg("mw3toolkit: WARNING: Dvar_FindVar signature not found (dvar features disabled)");
         return;
     }
     st->find_dvar = (void *(*)(const char *))p;
-    log_msg("mw3fix: Dvar_FindVar resolved at %p", p);
+    log_msg("mw3toolkit: Dvar_FindVar resolved at %p", p);
 }
 
 static int read_numeric_dvar(BYTE *p)
@@ -531,7 +532,7 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
                 d->fps_orig = read_i32((BYTE *)d->fps + 0x10);
                 d->fps_orig_valid = 1;
             }
-            if (verbose) log_msg("mw3fix: found com_maxfps dvar at %p", d->fps);
+            if (verbose) log_msg("mw3toolkit: found com_maxfps dvar at %p", d->fps);
         }
     }
     if (!d->fov && cfg->fov > 0.0f)
@@ -544,18 +545,18 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
                 d->fov_orig = read_f32((BYTE *)d->fov + 0x10);
                 d->fov_orig_valid = 1;
             }
-            if (verbose) log_msg("mw3fix: found cg_fov dvar at %p", d->fov);
+            if (verbose) log_msg("mw3toolkit: found cg_fov dvar at %p", d->fov);
         }
     }
     if (!d->yaw && cfg->sens_scale > 0.0f)
     {
         d->yaw = st->find_dvar("m_yaw");
-        if (d->yaw && verbose) log_msg("mw3fix: found m_yaw dvar at %p", d->yaw);
+        if (d->yaw && verbose) log_msg("mw3toolkit: found m_yaw dvar at %p", d->yaw);
     }
     if (!d->pitch && cfg->sens_scale > 0.0f)
     {
         d->pitch = st->find_dvar("m_pitch");
-        if (d->pitch && verbose) log_msg("mw3fix: found m_pitch dvar at %p", d->pitch);
+        if (d->pitch && verbose) log_msg("mw3toolkit: found m_pitch dvar at %p", d->pitch);
     }
     if (!d->gun_x && cfg->weapon_fov > 1.0f)
     {
@@ -568,12 +569,12 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
                 d->gun_x_orig_valid = 1;
             }
             if (verbose)
-                log_msg("mw3fix: found cg_gun_x dvar at %p (default %d/1000)",
+                log_msg("mw3toolkit: found cg_gun_x dvar at %p (default %d/1000)",
                         d->gun_x, (int)(d->gun_x_orig * 1000.0f));
         }
         else if (!d->gun_x_lookup_done)
         {
-            log_msg("mw3fix: WARNING: cg_gun_x dvar not found (weapon_fov unavailable)");
+            log_msg("mw3toolkit: WARNING: cg_gun_x dvar not found (weapon_fov unavailable)");
         }
         d->gun_x_lookup_done = 1;
     }
@@ -587,13 +588,13 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
             d->aniso_min_orig = read_numeric_dvar((BYTE *)d->aniso_min);
             d->aniso_orig_valid = 1;
             if (verbose)
-                log_msg("mw3fix: found r_texFilterAnisoMax/Min dvars at %p/%p (defaults %d/%d)",
+                log_msg("mw3toolkit: found r_texFilterAnisoMax/Min dvars at %p/%p (defaults %d/%d)",
                         d->aniso_max, d->aniso_min,
                         d->aniso_max_orig, d->aniso_min_orig);
         }
         else
         {
-            log_msg("mw3fix: WARNING: anisotropic filtering dvars not found (r_texFilterAnisoMax/Min)");
+            log_msg("mw3toolkit: WARNING: anisotropic filtering dvars not found (r_texFilterAnisoMax/Min)");
         }
         d->aniso_lookup_done = 1;
     }
@@ -612,18 +613,18 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
                     if (maxv < cfg->fps)
                     {
                         write_i32(fps + 0x44, cfg->fps > 1000 ? cfg->fps : 1000);
-                        if (g_log_verbose) log_msg("mw3fix: widened com_maxfps domain max from %d", maxv);
+                        if (g_log_verbose) log_msg("mw3toolkit: widened com_maxfps domain max from %d", maxv);
                     }
                     write_i32(fps + 0x10, cfg->fps);
                     fps[0x0D] = 1;
                     if (*last_fps != cfg->fps)
                     {
-                        log_msg("mw3fix: com_maxfps set to %d (was %d)", cfg->fps, cur);
+                        log_msg("mw3toolkit: com_maxfps set to %d (was %d)", cfg->fps, cur);
                         *last_fps = cfg->fps;
                     }
                 }
             }
-            else if (verbose) log_msg("mw3fix: WARNING: com_maxfps type is %u (expected 5)", fps[0x0C]);
+            else if (verbose) log_msg("mw3toolkit: WARNING: com_maxfps type is %u (expected 5)", fps[0x0C]);
         }
         else if (*last_fps > 0 && d->fps_orig_valid)
         {
@@ -631,7 +632,7 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
             {
                 write_i32(fps + 0x10, d->fps_orig);
                 fps[0x0D] = 1;
-                log_msg("mw3fix: com_maxfps restored to %d", d->fps_orig);
+                log_msg("mw3toolkit: com_maxfps restored to %d", d->fps_orig);
             }
             *last_fps = 0;
         }
@@ -646,7 +647,7 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
             {
                 float cur = read_f32(fov + 0x10);
                 if (cur != cfg->fov && g_log_verbose)
-                    log_msg("mw3fix: cg_fov set to %d/1000 (was %d/1000)",
+                    log_msg("mw3toolkit: cg_fov set to %d/1000 (was %d/1000)",
                             (int)(cfg->fov * 1000.0f), (int)(cur * 1000.0f));
                 /* the game resets cg_fov; refresh it every loop like iwm-tool */
                 write_f32(fov + 0x10, cfg->fov);
@@ -658,7 +659,7 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
                 if (cur != d->fov_orig)
                 {
                     write_f32(fov + 0x10, d->fov_orig);
-                    log_msg("mw3fix: cg_fov restored to %d/1000", (int)(d->fov_orig * 1000.0f));
+                    log_msg("mw3toolkit: cg_fov restored to %d/1000", (int)(d->fov_orig * 1000.0f));
                 }
                 *fov_active = 0;
             }
@@ -679,7 +680,7 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
             if (cur_min != want) write_numeric_dvar(amin, want);
             if (d->aniso_last != want)
             {
-                log_msg("mw3fix: anisotropic filtering set to %dx (r_texFilterAnisoMax/Min; was %d/%d)",
+                log_msg("mw3toolkit: anisotropic filtering set to %dx (r_texFilterAnisoMax/Min; was %d/%d)",
                         want, d->aniso_max_orig, d->aniso_min_orig);
                 d->aniso_last = want;
             }
@@ -691,7 +692,7 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
             {
                 write_numeric_dvar(amax, d->aniso_max_orig);
                 write_numeric_dvar(amin, d->aniso_min_orig);
-                log_msg("mw3fix: anisotropic filtering restored to game defaults (%d/%d)",
+                log_msg("mw3toolkit: anisotropic filtering restored to game defaults (%d/%d)",
                         d->aniso_max_orig, d->aniso_min_orig);
             }
             d->aniso_active = 0;
@@ -727,7 +728,7 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
                     write_f32(p + 0x10, want);
                     p[0x0D] = 1;
                     if (!d->gun_x_active)
-                        log_msg("mw3fix: viewmodel FOV compensation via cg_gun_x: world=%d/1000 weapon=%d/1000 -> cg_gun_x=%d/1000",
+                        log_msg("mw3toolkit: viewmodel FOV compensation via cg_gun_x: world=%d/1000 weapon=%d/1000 -> cg_gun_x=%d/1000",
                                 (int)(world_fov * 1000.0f), (int)(weapon_fov * 1000.0f),
                                 (int)(want * 1000.0f));
                 }
@@ -738,7 +739,7 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
                 write_f32(p + 0x10, d->gun_x_orig);
                 p[0x0D] = 1;
                 d->gun_x_active = 0;
-                log_msg("mw3fix: viewmodel cg_gun_x restored to %d/1000",
+                log_msg("mw3toolkit: viewmodel cg_gun_x restored to %d/1000",
                         (int)(d->gun_x_orig * 1000.0f));
             }
         }
@@ -763,7 +764,7 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
                 write_f32(p + 0x10, want);
                 p[0x0D] = 1;
                 if (g_log_verbose && verbose)
-                    log_msg("mw3fix: %s sensitivity scaled to %d/1000000", i ? "m_pitch" : "m_yaw",
+                    log_msg("mw3toolkit: %s sensitivity scaled to %d/1000000", i ? "m_pitch" : "m_yaw",
                             (int)(want * 1000000.0f));
             }
         }
@@ -789,7 +790,7 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
                 p[0x0D] = 1;
             }
         }
-        log_msg("mw3fix: mouse sensitivity restored to stock");
+        log_msg("mw3toolkit: mouse sensitivity restored to stock");
         *sens_active = 0;
     }
 }
@@ -827,7 +828,7 @@ static void restore_aspect(struct mw3_state *st)
     write_f32(a->temp_aspect, aspect);
 
     st->aspect_active_last = 0;
-    log_msg("mw3fix: ultrawide aspect restored: %dx%d -> aspect %d/1000 (mode=%d scale=%d/1000)",
+    log_msg("mw3toolkit: ultrawide aspect restored: %dx%d -> aspect %d/1000 (mode=%d scale=%d/1000)",
             w, h, (int)(aspect * 1000.0f), mode, (int)(scale * 1000.0f));
 }
 
@@ -879,7 +880,7 @@ static void apply_aspect(struct mw3_state *st, const struct mw3_config *cfg)
     if (!st->aspect_active_last)
     {
         st->aspect_active_last = 1;
-        log_msg("mw3fix: ultrawide aspect applied: %dx%d -> aspect %d/1000 (mode=%d scale=%d/1000)",
+        log_msg("mw3toolkit: ultrawide aspect applied: %dx%d -> aspect %d/1000 (mode=%d scale=%d/1000)",
                 w, h, (int)(aspect * 1000.0f), mode, (int)(scale * 1000.0f));
     }
 }
@@ -994,7 +995,7 @@ static void install_weapon_fov_hooks(struct mw3_state *st, int is_mp, const stru
      * safely via the cg_gun_x dvar pullback in apply_dvars(); no game code
      * call sites are patched here. */
     (void)st; (void)is_mp; (void)cfg;
-    log_msg("mw3fix: weapon FOV split uses cg_gun_x pullback (viewmodel code hooks disabled)");
+    log_msg("mw3toolkit: weapon FOV split uses cg_gun_x pullback (viewmodel code hooks disabled)");
 }
 
 
@@ -1027,48 +1028,48 @@ static DWORD WINAPI worker_thread(LPVOID arg)
         return 0; /* not MW3; leave other processes alone */
     }
 
-    if (!g_ini_path[0]) path_next_to_dll(L"mw3fix.ini", g_ini_path);
-    if (!g_log_path[0]) path_next_to_dll(L"mw3fix.log", g_log_path);
+    if (!g_ini_path[0]) path_next_to_dll(L"mw3toolkit.ini", g_ini_path);
+    if (!g_log_path[0]) path_next_to_dll(L"mw3toolkit.log", g_log_path);
     cfg = g_cfg;
-    log_msg("mw3fix: MW3 2011 Fix version " MW3FIX_VERSION " (" MW3FIX_EDITION " Edition)");
-    log_msg("mw3fix: loaded in %ls (fps=%d fov=%d/1000 weapon_fov=%d/1000 sens_scale=%d/1000 "
+    log_msg("mw3toolkit: MW3 2011 Toolkit version " MW3TOOLKIT_VERSION " (" MW3TOOLKIT_EDITION " Edition)");
+    log_msg("mw3toolkit: loaded in %ls (fps=%d fov=%d/1000 weapon_fov=%d/1000 sens_scale=%d/1000 "
             "ultrawide=%d aspect=%d/1000 aniso=%d debug=%d log_verbose=%d)",
             exe_name, cfg.fps, (int)(cfg.fov * 1000.0f), (int)(cfg.weapon_fov * 1000.0f),
             (int)(cfg.sens_scale * 1000.0f), cfg.ultrawide,
             (int)(cfg.aspect_override * 1000.0f), cfg.aniso, g_debug, g_log_verbose);
-#ifdef MW3FIX_WINDOWS_PROXY
-    log_msg("mw3fix: Windows proxy build (native winhttp forwarding; no Wine online fix)");
+#ifdef MW3TOOLKIT_WINDOWS_PROXY
+    log_msg("mw3toolkit: Windows proxy build (native winhttp forwarding; no Wine online fix)");
 #else
-    log_msg("mw3fix: winhttp online fix active (REQUEST_RESPONSE_STATE_REPLY_RECEIVED)");
+    log_msg("mw3toolkit: winhttp online fix active (REQUEST_RESPONSE_STATE_REPLY_RECEIVED)");
 #endif
     if (g_overlay_iat_status == 1)
-        log_msg("mw3fix: overlay D3D9 IAT hook installed (Insert toggles live menu)");
+        log_msg("mw3toolkit: overlay D3D9 IAT hook installed (Insert toggles live menu)");
     else if (g_overlay_iat_status == 0)
-        log_msg("mw3fix: overlay unavailable (Direct3DCreate9 import hook not found)");
+        log_msg("mw3toolkit: overlay unavailable (Direct3DCreate9 import hook not found)");
     else
-        log_msg("mw3fix: overlay skipped (not a supported executable)");
+        log_msg("mw3toolkit: overlay skipped (not a supported executable)");
 
     if (g_overlay_iat_status == 1)
     {
-        log_msg("mw3fix: waiting for game first rendered frame before touching game memory");
-        while (!mw3fix_overlay_game_ready())
+        log_msg("mw3toolkit: waiting for game first rendered frame before touching game memory");
+        while (!mw3toolkit_overlay_game_ready())
             Sleep(100);
-        log_msg("mw3fix: game rendering active; applying patches");
+        log_msg("mw3toolkit: game rendering active; applying patches");
     }
 
     get_module_range(&st);
     if (!st.base)
     {
-        log_msg("mw3fix: ERROR: could not parse main module PE headers");
+        log_msg("mw3toolkit: ERROR: could not parse main module PE headers");
         return 0;
     }
-    log_msg("mw3fix: main module base=%p size=0x%x text=%p size=0x%x",
+    log_msg("mw3toolkit: main module base=%p size=0x%x text=%p size=0x%x",
             st.base, (unsigned)st.size, st.text, (unsigned)st.text_size);
 
     resolve_dvars(&st);
     resolve_aspect(&st);
     install_weapon_fov_hooks(&st, _wcsicmp(exe_name, L"iw5mp.exe") == 0, &cfg);
-    mw3fix_mods_init((uint64_t)(uintptr_t)st.base, (uint64_t)st.size);
+    mw3toolkit_mods_init((uint64_t)(uintptr_t)st.base, (uint64_t)st.size);
 
     for (;;)
     {
@@ -1080,23 +1081,40 @@ static DWORD WINAPI worker_thread(LPVOID arg)
                 verbose = 0;
         }
         apply_aspect(&st, &cfg);
-        mw3fix_mods_tick();
+        mw3toolkit_mods_tick();
         Sleep(100);
     }
     return 0;
 }
 
-void mw3fix_init(HINSTANCE hinst)
+static void migrate_legacy_config(void)
+{
+    wchar_t legacy[PATH_LEN];
+
+    if (!g_ini_path[0]) return;
+    if (GetFileAttributesW(g_ini_path) != INVALID_FILE_ATTRIBUTES) return;
+    path_next_to_dll(L"mw3fix.ini", legacy);
+    if (!legacy[0] || GetFileAttributesW(legacy) == INVALID_FILE_ATTRIBUTES) return;
+    if (MoveFileExW(legacy, g_ini_path, 0))
+        g_config_migrated = 1;
+    else if (CopyFileW(legacy, g_ini_path, TRUE))
+        g_config_migrated = 1;
+}
+
+void mw3toolkit_init(HINSTANCE hinst)
 {
     HANDLE thread;
 
     if (InterlockedCompareExchange(&g_started, 1, 0) != 0) return;
     g_winhttp = hinst;
-    path_next_to_dll(L"mw3fix.ini", g_ini_path);
-    path_next_to_dll(L"mw3fix.log", g_log_path);
+    path_next_to_dll(L"mw3toolkit.ini", g_ini_path);
+    path_next_to_dll(L"mw3toolkit.log", g_log_path);
+    migrate_legacy_config();
     load_config(&g_cfg);
     if (g_debug) log_reset();
-    g_overlay_iat_status = mw3fix_overlay_early_init();
+    if (g_config_migrated)
+        log_msg("mw3toolkit: migrated legacy mw3fix.ini to mw3toolkit.ini");
+    g_overlay_iat_status = mw3toolkit_overlay_early_init();
     thread = CreateThread(NULL, 0, worker_thread, NULL, 0, NULL);
     if (thread) CloseHandle(thread);
 }

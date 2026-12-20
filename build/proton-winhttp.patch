@@ -4,7 +4,7 @@
  
  HINSTANCE winhttp_instance;
  
-+void mw3fix_init(HINSTANCE hinst);
++void mw3toolkit_init(HINSTANCE hinst);
 +
  WINE_DEFAULT_DEBUG_CHANNEL(winhttp);
  
@@ -13,17 +13,18 @@
      case DLL_PROCESS_ATTACH:
          winhttp_instance = hInstDLL;
          DisableThreadLibraryCalls(hInstDLL);
-+        mw3fix_init(hInstDLL);
++        mw3toolkit_init(hInstDLL);
          break;
      case DLL_PROCESS_DETACH:
          if (lpv) break;
 --- a/dlls/winhttp/Makefile.in
 +++ b/dlls/winhttp/Makefile.in
-@@ -8,6 +8,7 @@
+@@ -8,6 +8,8 @@
  	cookie.c \
  	handle.c \
  	main.c \
-+	mw3fix.c \
++	mw3toolkit.c \
++	mw3toolkit_mods.c \
  	net.c \
  	request.c \
  	rsrc.rc \

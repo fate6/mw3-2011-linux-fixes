@@ -1,5 +1,5 @@
-#ifndef MW3FIX_HOST_API_H
-#define MW3FIX_HOST_API_H
+#ifndef MW3TOOLKIT_HOST_API_H
+#define MW3TOOLKIT_HOST_API_H
 
 #include <stdint.h>
 

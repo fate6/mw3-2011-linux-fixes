@@ -14,7 +14,7 @@
 #include <winhttp.h>
 #include <string.h>
 
-void mw3fix_init(HINSTANCE hinst);
+void mw3toolkit_init(HINSTANCE hinst);
 
 static HMODULE g_sys_winhttp;
 static INIT_ONCE g_load_once = INIT_ONCE_STATIC_INIT;
@@ -196,7 +196,7 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID reserved)
     if (reason == DLL_PROCESS_ATTACH)
     {
         DisableThreadLibraryCalls(hinst);
-        mw3fix_init(hinst);
+        mw3toolkit_init(hinst);
     }
     return TRUE;
 }

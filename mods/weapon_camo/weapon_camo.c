@@ -1,5 +1,5 @@
 /*
- * Weapon Camo mod for MW3 2011 Fix.
+ * Weapon Camo mod for MW3 2011 Toolkit.
  *
  * Client-side viewmodel camo: scans the local weaponDef table and points each
  * camo-capable weapon's gunXModel[0] slot at the selected per-camo model.
@@ -19,7 +19,7 @@
 #include <wchar.h>
 
 #include "windows.h"
-#include "mw3fix_host_api.h"
+#include "mw3toolkit_host_api.h"
 
 #define CAMO_MAX_WEAPON_BASE 256
 #define CAMO_MAX_WEAPONS 128
@@ -293,7 +293,7 @@ static void camo_scan_weapon_table(void)
         return;
     }
     if (seen != prev_count)
-        mod_log("mw3fix: weapon_camo: scan found %d camo-capable weapons (total %d)",
+        mod_log("mw3toolkit: weapon_camo: scan found %d camo-capable weapons (total %d)",
                 seen, g_weapon_count);
 }
 
@@ -343,7 +343,7 @@ static void camo_apply_all(void)
             camo_read_asset_name(cur, oldn, sizeof(oldn));
             camo_read_asset_name(desired_gx, newn, sizeof(newn));
             camo_write_ptr(w->gx, desired_gx);
-            mod_log("mw3fix: weapon_camo: %s viewmodel %s -> %s",
+            mod_log("mw3toolkit: weapon_camo: %s viewmodel %s -> %s",
                     w->name, oldn[0] ? oldn : "?", newn[0] ? newn : "?");
         }
     }
@@ -422,10 +422,10 @@ static void save_config(void)
     }
     if (!g_host || !g_host->write_file || !g_host->write_file(g_config_path, buf, n))
     {
-        mod_log("mw3fix: weapon_camo: failed to save %s", g_config_path);
+        mod_log("mw3toolkit: weapon_camo: failed to save %s", g_config_path);
         return;
     }
-    mod_log("mw3fix: weapon_camo: config saved to %s", g_config_path);
+    mod_log("mw3toolkit: weapon_camo: config saved to %s", g_config_path);
 }
 
 static void draw_ui(void)
@@ -501,7 +501,7 @@ __declspec(dllexport) int mw3_mod_init(const mw3_host_api_t *api, const char *mo
     load_config();
     camo_scan_weapon_table();
     camo_apply_all();
-    mod_log("mw3fix: weapon_camo: mod initialized (default=%d, weapons=%d)",
+    mod_log("mw3toolkit: weapon_camo: mod initialized (default=%d, weapons=%d)",
             g_weapon_camo, g_weapon_count);
     return 1;
 }
@@ -531,7 +531,7 @@ __declspec(dllexport) void mw3_mod_save_config(void)
 __declspec(dllexport) void mw3_mod_reload_config(void)
 {
     load_config();
-    mod_log("mw3fix: weapon_camo: config reloaded (default=%d, overrides=%d)",
+    mod_log("mw3toolkit: weapon_camo: config reloaded (default=%d, overrides=%d)",
             g_weapon_camo, g_pref_count);
 }
 

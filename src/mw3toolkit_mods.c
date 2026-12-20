@@ -1,5 +1,5 @@
 /*
- * mw3fix_mods.c - in-DLL mod loader for external mod DLLs.
+ * mw3toolkit_mods.c - in-DLL mod loader for external mod DLLs.
  *
  * Layout next to winhttp.dll / the game executable:
  *
@@ -7,7 +7,7 @@
  *   mods\<modid>\<modid>.dll      - mod DLL exporting mw3_mod_init (and optional callbacks)
  *   mods\<modid>\<modid>.ini      - per-mod config, owned by the mod
  *
- * Only built when MW3FIX_MODLOADER is defined; the fixes-only build compiles
+ * Only built when MW3TOOLKIT_MODLOADER is defined; the fixes-only build compiles
  * the no-op stubs at the bottom.
  */
 
@@ -19,12 +19,12 @@
 #include <wchar.h>
 
 #include "windows.h"
-#include "mw3fix_api.h"
-#include "mw3fix_host_api.h"
-#include "mw3fix_ui.h"
-#include "mw3fix_mods.h"
+#include "mw3toolkit_api.h"
+#include "mw3toolkit_host_api.h"
+#include "mw3toolkit_ui.h"
+#include "mw3toolkit_mods.h"
 
-#ifdef MW3FIX_MODLOADER
+#ifdef MW3TOOLKIT_MODLOADER
 
 #define MW3_MOD_MAX_MODS 16
 #define MW3_MOD_PATH 1024
@@ -138,7 +138,7 @@ static void log_line(const char *fmt, ...)
     if (n > 0)
     {
         buf[sizeof(buf) - 1] = 0;
-        mw3fix_log_str(buf);
+        mw3toolkit_log_str(buf);
     }
 }
 
@@ -198,29 +198,29 @@ static void init_host_api(uint64_t game_base, uint64_t game_size)
     g_host_api.struct_size = (uint32_t)sizeof(g_host_api);
     g_host_api.game_base = game_base;
     g_host_api.game_size = game_size;
-    g_host_api.log = mw3fix_log_str;
+    g_host_api.log = mw3toolkit_log_str;
     g_host_api.read_file = host_read_file;
     g_host_api.write_file = host_write_file;
-    g_host_api.ui_separator_text = mw3fix_ui_separator_text;
-    g_host_api.ui_text = mw3fix_ui_text;
-    g_host_api.ui_text_disabled = mw3fix_ui_text_disabled;
-    g_host_api.ui_text_wrapped = mw3fix_ui_text_wrapped;
-    g_host_api.ui_checkbox = mw3fix_ui_checkbox;
-    g_host_api.ui_combo = mw3fix_ui_combo;
-    g_host_api.ui_button = mw3fix_ui_button;
-    g_host_api.ui_slider_int = mw3fix_ui_slider_int;
-    g_host_api.ui_same_line = mw3fix_ui_same_line;
-    g_host_api.ui_tooltip = mw3fix_ui_tooltip;
-    g_host_api.ui_set_next_item_width = mw3fix_ui_set_next_item_width;
-    g_host_api.ui_begin_child = mw3fix_ui_begin_child;
-    g_host_api.ui_end_child = mw3fix_ui_end_child;
-    g_host_api.ui_begin_disabled = mw3fix_ui_begin_disabled;
-    g_host_api.ui_end_disabled = mw3fix_ui_end_disabled;
-    g_host_api.ui_push_id = mw3fix_ui_push_id;
-    g_host_api.ui_pop_id = mw3fix_ui_pop_id;
+    g_host_api.ui_separator_text = mw3toolkit_ui_separator_text;
+    g_host_api.ui_text = mw3toolkit_ui_text;
+    g_host_api.ui_text_disabled = mw3toolkit_ui_text_disabled;
+    g_host_api.ui_text_wrapped = mw3toolkit_ui_text_wrapped;
+    g_host_api.ui_checkbox = mw3toolkit_ui_checkbox;
+    g_host_api.ui_combo = mw3toolkit_ui_combo;
+    g_host_api.ui_button = mw3toolkit_ui_button;
+    g_host_api.ui_slider_int = mw3toolkit_ui_slider_int;
+    g_host_api.ui_same_line = mw3toolkit_ui_same_line;
+    g_host_api.ui_tooltip = mw3toolkit_ui_tooltip;
+    g_host_api.ui_set_next_item_width = mw3toolkit_ui_set_next_item_width;
+    g_host_api.ui_begin_child = mw3toolkit_ui_begin_child;
+    g_host_api.ui_end_child = mw3toolkit_ui_end_child;
+    g_host_api.ui_begin_disabled = mw3toolkit_ui_begin_disabled;
+    g_host_api.ui_end_disabled = mw3toolkit_ui_end_disabled;
+    g_host_api.ui_push_id = mw3toolkit_ui_push_id;
+    g_host_api.ui_pop_id = mw3toolkit_ui_pop_id;
 }
 
-void mw3fix_mods_init(uint64_t game_base, uint64_t game_size)
+void mw3toolkit_mods_init(uint64_t game_base, uint64_t game_size)
 {
     HMODULE host_module = NULL;
     wchar_t host_path[MW3_MOD_PATH];
@@ -239,11 +239,11 @@ void mw3fix_mods_init(uint64_t game_base, uint64_t game_size)
 
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                            (LPCWSTR)(void *)&mw3fix_mods_init, &host_module))
+                            (LPCWSTR)(void *)&mw3toolkit_mods_init, &host_module))
         host_module = GetModuleHandleW(L"winhttp.dll");
     if (!host_module || !GetModuleFileNameW(host_module, host_path, MW3_MOD_PATH))
     {
-        log_line("mw3fix: mods: WARNING cannot resolve winhttp.dll path");
+        log_line("mw3toolkit: mods: WARNING cannot resolve winhttp.dll path");
         return;
     }
     {
@@ -257,7 +257,7 @@ void mw3fix_mods_init(uint64_t game_base, uint64_t game_size)
     if (GetFileAttributesW(mods_path) == INVALID_FILE_ATTRIBUTES ||
         !(GetFileAttributesW(mods_path) & FILE_ATTRIBUTE_DIRECTORY))
     {
-        log_line("mw3fix: mods: loader active, no mods directory at %ls", mods_path);
+        log_line("mw3toolkit: mods: loader active, no mods directory at %ls", mods_path);
         return;
     }
 
@@ -314,7 +314,7 @@ void mw3fix_mods_init(uint64_t game_base, uint64_t game_size)
         snprintf(manifest_path, sizeof(manifest_path), "%s\\mod.ini", mod_dir_utf8);
         if (host_read_file(manifest_path, manifest_text, sizeof(manifest_text)) < 0)
         {
-            log_line("mw3fix: mods: skipping %s (no mod.ini)", mod_id);
+            log_line("mw3toolkit: mods: skipping %s (no mod.ini)", mod_id);
             continue;
         }
         parse_manifest(manifest_text, mod_id, &enabled,
@@ -322,26 +322,26 @@ void mw3fix_mods_init(uint64_t game_base, uint64_t game_size)
                        mod_name, sizeof(mod_name), mod_version, sizeof(mod_version));
         if (!enabled)
         {
-            log_line("mw3fix: mods: %s disabled in mod.ini", mod_id);
+            log_line("mw3toolkit: mods: %s disabled in mod.ini", mod_id);
             continue;
         }
         snprintf(dll_path, sizeof(dll_path), "%s\\%s", mod_dir_utf8, dll_name);
         if (!utf8_to_wide(dll_path, dll_path_w, MW3_MOD_PATH))
         {
-            log_line("mw3fix: mods: bad dll path for %s", mod_id);
+            log_line("mw3toolkit: mods: bad dll path for %s", mod_id);
             continue;
         }
         module = LoadLibraryW(dll_path_w);
         if (!module)
         {
             err = (unsigned long)GetLastError();
-            log_line("mw3fix: mods: failed to load %s (err=%lu)", dll_path, err);
+            log_line("mw3toolkit: mods: failed to load %s (err=%lu)", dll_path, err);
             continue;
         }
         init_fn = (mw3_mod_init_fn)(void *)GetProcAddress(module, "mw3_mod_init");
         if (!init_fn)
         {
-            log_line("mw3fix: mods: %s missing mw3_mod_init export", dll_name);
+            log_line("mw3toolkit: mods: %s missing mw3_mod_init export", dll_name);
             FreeLibrary(module);
             continue;
         }
@@ -351,10 +351,10 @@ void mw3fix_mods_init(uint64_t game_base, uint64_t game_size)
         reload_fn = (mw3_mod_reload_config_fn)(void *)GetProcAddress(module, "mw3_mod_reload_config");
         reset_fn = (mw3_mod_reset_defaults_fn)(void *)GetProcAddress(module, "mw3_mod_reset_defaults");
         snprintf(config_path, sizeof(config_path), "%s\\%s", mod_dir_utf8, config_name);
-        snprintf(core_config_path, sizeof(core_config_path), "%s\\mw3fix.ini", game_dir_utf8);
+        snprintf(core_config_path, sizeof(core_config_path), "%s\\mw3toolkit.ini", game_dir_utf8);
         if (!init_fn(&g_host_api, mod_dir_utf8, config_path, core_config_path))
         {
-            log_line("mw3fix: mods: %s failed to initialize", mod_id);
+            log_line("mw3toolkit: mods: %s failed to initialize", mod_id);
             FreeLibrary(module);
             continue;
         }
@@ -372,14 +372,14 @@ void mw3fix_mods_init(uint64_t game_base, uint64_t game_size)
             m->save_config = save_fn;
             m->reload_config = reload_fn;
             m->reset_defaults = reset_fn;
-            log_line("mw3fix: mods: loaded '%s' (%s %s)", m->id, m->name, m->version);
+            log_line("mw3toolkit: mods: loaded '%s' (%s %s)", m->id, m->name, m->version);
         }
     }
-    log_line("mw3fix: mods: loader active (%d mod%s)", g_loaded_mod_count,
+    log_line("mw3toolkit: mods: loader active (%d mod%s)", g_loaded_mod_count,
              g_loaded_mod_count == 1 ? "" : "s");
 }
 
-void mw3fix_mods_tick(void)
+void mw3toolkit_mods_tick(void)
 {
     int i;
     for (i = 0; i < g_loaded_mod_count; i++)
@@ -388,36 +388,36 @@ void mw3fix_mods_tick(void)
     }
 }
 
-void mw3fix_mods_draw_ui(void)
+void mw3toolkit_mods_draw_ui(void)
 {
     int i;
     if (g_loaded_mod_count == 0) return;
-    mw3fix_ui_separator_text("Mods");
+    mw3toolkit_ui_separator_text("Mods");
     for (i = 0; i < g_loaded_mod_count; i++)
     {
         struct mw3_loaded_mod *m = &g_loaded_mods[i];
         char heading[192];
         snprintf(heading, sizeof(heading), "%s  [%s %s]", m->name, m->id, m->version);
-        mw3fix_ui_separator_text(heading);
+        mw3toolkit_ui_separator_text(heading);
         if (m->draw_ui) m->draw_ui();
     }
 }
 
-void mw3fix_mods_save_configs(void)
+void mw3toolkit_mods_save_configs(void)
 {
     int i;
     for (i = 0; i < g_loaded_mod_count; i++)
         if (g_loaded_mods[i].save_config) g_loaded_mods[i].save_config();
 }
 
-void mw3fix_mods_reload_configs(void)
+void mw3toolkit_mods_reload_configs(void)
 {
     int i;
     for (i = 0; i < g_loaded_mod_count; i++)
         if (g_loaded_mods[i].reload_config) g_loaded_mods[i].reload_config();
 }
 
-void mw3fix_mods_reset_defaults(void)
+void mw3toolkit_mods_reset_defaults(void)
 {
     int i;
     for (i = 0; i < g_loaded_mod_count; i++)
@@ -426,15 +426,15 @@ void mw3fix_mods_reset_defaults(void)
 
 #else
 
-void mw3fix_mods_init(uint64_t game_base, uint64_t game_size)
+void mw3toolkit_mods_init(uint64_t game_base, uint64_t game_size)
 {
     (void)game_base; (void)game_size;
 }
 
-void mw3fix_mods_tick(void) {}
-void mw3fix_mods_draw_ui(void) {}
-void mw3fix_mods_save_configs(void) {}
-void mw3fix_mods_reload_configs(void) {}
-void mw3fix_mods_reset_defaults(void) {}
+void mw3toolkit_mods_tick(void) {}
+void mw3toolkit_mods_draw_ui(void) {}
+void mw3toolkit_mods_save_configs(void) {}
+void mw3toolkit_mods_reload_configs(void) {}
+void mw3toolkit_mods_reset_defaults(void) {}
 
 #endif
