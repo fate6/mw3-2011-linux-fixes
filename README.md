@@ -93,15 +93,11 @@ debug=0
 
 `mw3fix.log` is written next to `winhttp.dll`. It reports startup, signature resolution, hook installation, the overlay (`overlay D3D9 IAT hook installed`, `overlay ready ...`), applied aspect ratio, and any warnings. The overlay uses an in-place D3D9 vtable hook; no viewmodel code call sites are patched (weapon FOV uses only the `cg_gun_x` dvar).
 
-## Known issue: mouse cursor after loading a map (Proton/Wayland)
+## Known issue: mouse cursor after loading a map (Proton/Wine)
 
-On some Proton/Wayland setups MW3 can show its in-game cursor after loading a map until you click, then snap the camera from the accumulated mouse movement. This is not caused by the DLL's fixes (it happens with the DLL removed) and comes from the game's fullscreen mouse-capture behavior under Wine/Proton.
+On some Proton/Wine setups MW3 can show its in-game cursor after loading a map until you click once, then snap the camera from the accumulated mouse movement. This is a known MW3 mouse-capture quirk and is **not caused by this DLL**: it still happens with the DLL disabled and also with the game set to **Windowed (No Border)**.
 
-Workarounds to try:
-
-- Use **Windowed (No Border)** instead of fullscreen (`seta r_displayMode "windowed (no border)"` in `players2/config.cfg`, or change Display Mode in the video options).
-- Try forcing the X11/XWayland path with `PROTON_ENABLE_WAYLAND=0` in the launch options (keep the `WINEDLLOVERRIDES` option if using the DLL).
-- If using gamescope, try `--force-grab-cursor`.
+It is harmless after the first click and the project does not attempt to work around it. Related Wine/Proton mouse-capture reports sometimes mention `PROTON_ENABLE_WAYLAND=0` or gamescope's `--force-grab-cursor`, but those are external runtime options and have not been verified as a fix here.
 
 ## Windows build (`windows/`)
 
