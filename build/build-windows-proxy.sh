@@ -19,7 +19,7 @@ $CC $CFLAGS -c "$ROOT/src/winhttp_proxy.c" -o "$OUT/winhttp_proxy.o"
 $CXX $CXXFLAGS -c "$ROOT/src/mw3fix_overlay.cpp" -o "$OUT/mw3fix_overlay.o"
 
 for f in imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp; do
-    $CXX -O2 -D_UCRT -D__USE_MINGW_ANSI_STDIO=0 -c "$ROOT/src/imgui/$f" -o "$OUT/${f%.cpp}.o"
+    $CXX $CXXFLAGS -c "$ROOT/src/imgui/$f" -o "$OUT/${f%.cpp}.o"
 done
 $CXX $CXXFLAGS -c "$ROOT/src/imgui/backends/imgui_impl_win32.cpp" -o "$OUT/imgui_impl_win32.o"
 $CXX $CXXFLAGS -c "$ROOT/src/imgui/backends/imgui_impl_dx9.cpp" -o "$OUT/imgui_impl_dx9.o"
@@ -30,6 +30,7 @@ $CXX -shared -s -o winhttp.dll \
     imgui.o imgui_draw.o imgui_tables.o imgui_widgets.o \
     imgui_impl_win32.o imgui_impl_dx9.o \
     "$ROOT/src/winhttp_proxy.def" \
-    -ld3d9 -luser32 -lgdi32 -lshell32 -ldwmapi -lucrtbase
+    -ld3d9 -luser32 -lgdi32 -lshell32 -ldwmapi -lucrtbase \
+    -static-libgcc -static-libstdc++
 
 echo "Built $OUT/winhttp.dll"
