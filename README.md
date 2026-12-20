@@ -39,10 +39,10 @@ Built on Proton 11.0's Wine `winhttp.dll`; intended for the single-player listin
 
    The separate multiplayer listing does not share that launch option; without the override Proton uses its builtin `winhttp.dll` and this DLL is not loaded there.
 
-3. For 21:9, set the game resolution to `3440x1440` (for multiplayer edit `players2/config_mp.cfg`; for single-player/Spec Ops edit `players2/config.cfg`):
+3. For ultrawide / 21:9, set the game resolution to your monitor's native resolution (for example `2560x1080`, `3440x1440`, or `3840x1600`). Use the game's video options, or edit `players2/config_mp.cfg` for multiplayer / `players2/config.cfg` for single-player and Spec Ops:
 
    ```
-   seta r_mode "3440x1440"
+   seta r_mode "<width>x<height>"
    seta r_aspectRatio "auto"
    ```
 
