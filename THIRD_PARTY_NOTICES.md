@@ -1,10 +1,52 @@
-# Third-party notices
+# License and third-party notices
 
-This project bundles or derives from the following third-party components:
+## Project code — MIT
 
-- **Dear ImGui 1.91.8** (`src/imgui/`) — MIT License. See `src/imgui/LICENSE.txt`.
-- **Wine** — The Proton `winhttp.dll` is a modified build of Wine's `winhttp` builtin DLL from the Proton 11.0 Wine source tree. Wine is licensed under the GNU LGPL v2.1 or later. See the Wine source distribution (`COPYING.LIB`, `LICENSE`) for the full license and copyright notices.
-- **Proton** — the build instructions and patch are intended for the Proton 11.0 Wine source tree.
-- Reverse-engineering references and ideas from the MW3 modding community (iwm-tool.py by sperm, Flawless Widescreen, Widescreen Fixer, BetterCOD, and MW32011NCP) are credited in the README and source comments. The reference archives themselves are not redistributed in this repository.
+The original code and documentation in this repository are licensed under the
+MIT License; see `LICENSE`. This covers the helper/overlay/proxy sources
+(`src/mw3fix*`, `src/winhttp_proxy.*`), the build scripts and the README files,
+except where noted below.
 
-The project's own source code does not yet declare a license; choose one before making the repository public.
+## Wine — LGPL-2.1-or-later
+
+The root `winhttp.dll` is a modified build of Wine's `winhttp` builtin DLL from
+the Proton 11.0 Wine source tree (Wine 11.0 code). Wine is licensed under the
+GNU Lesser General Public License, version 2.1 or later; the full license text
+is in `LICENSE.LGPL-2.1`.
+
+The following are Wine-derived / LGPL-2.1-or-later material, not MIT:
+
+- `build/proton-winhttp.patch` — modifications to Wine's `dlls/winhttp/`
+- `winhttp.dll` — the compiled modified Wine DLL (distributed as a whole under
+  LGPL-2.1-or-later because it contains Wine code)
+- Any Wine source files or modified Wine binaries you build from the patch
+
+Corresponding source: the upstream Proton 11.0 Wine source tree plus
+`build/proton-winhttp.patch`, the files in `src/` copied into
+`dlls/winhttp/`, and the build instructions in `build/README.md`. The patch,
+helper sources, and build instructions are published here so recipients can
+modify and rebuild the Wine parts.
+
+## Dear ImGui — MIT
+
+`src/imgui/` is Dear ImGui 1.91.8, licensed under the MIT License. See
+`src/imgui/LICENSE.txt` for its copyright and license text.
+
+## Windows proxy
+
+`windows/winhttp.dll` contains the project's original MIT-licensed proxy and
+helper code plus Dear ImGui (MIT). It does not contain Wine code.
+
+## References and credits
+
+Implementation ideas and reverse-engineering references came from the public
+MW3 modding community:
+
+- `iwm-tool.py` by sperm
+- Flawless Widescreen's MW3 module
+- Widescreen Fixer
+- BetterCOD
+- MW32011NCP reverse-engineering notes
+
+The original third-party reference archives (`flawlesswidescreen_x64.zip`,
+`WidescreenFixer-r737.7z`) are not redistributed in this repository.

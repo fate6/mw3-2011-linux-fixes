@@ -25,3 +25,7 @@ The root `winhttp.dll` is a rebuilt Wine `winhttp` builtin from the **Proton 11.
 5. The resulting DLL stripped and its PE optional-header `"Wine builtin DLL"` build-id signature changed to `"MW3 winhttp fix"` so Wine loads the local DLL as a native override rather than substituting its builtin copy. Run with `WINEDLLOVERRIDES="winhttp=n,b" %command%` only on the single-player Steam listing.
 
 See `src/` for the current patcher, overlay, and proxy sources. The root `mw3fix.ini` documents the runtime configuration.
+
+## Licensing note
+
+The root `winhttp.dll` contains modified Wine code under LGPL-2.1-or-later. The patch and build instructions here provide the source needed to rebuild it; see `../LICENSE`, `../LICENSE.LGPL-2.1`, and `../THIRD_PARTY_NOTICES.md`. Project-specific helper sources are MIT licensed.

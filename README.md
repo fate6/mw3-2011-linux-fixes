@@ -102,6 +102,13 @@ For a friend running Windows, use the `windows/` folder instead of the root DLL:
 
 See `windows/README.md` for full instructions.
 
+## License
+
+- **Original project code** (`src/mw3fix*`, `src/winhttp_proxy.*`, build scripts, docs) is **MIT** licensed; see `LICENSE`.
+- **Root `winhttp.dll` / Proton build**: modified Wine `winhttp` code is **LGPL-2.1-or-later**; see `LICENSE.LGPL-2.1` and `THIRD_PARTY_NOTICES.md`. The patch, modified sources, and build instructions are included so the Wine-derived parts can be modified and rebuilt.
+- **Dear ImGui** (`src/imgui/`) is MIT; see `src/imgui/LICENSE.txt`.
+- **`windows/winhttp.dll`** contains only the MIT project code and ImGui.
+
 ## Anti-cheat note
 
 The overlay and memory patches are intended for the single-player listing (`iw5sp.exe`, including campaign and Spec Ops co-op), which is not VAC-secured. Do not enable the `WINEDLLOVERRIDES` launch option on the separate multiplayer listing (`iw5mp.exe` / PvP), which is VAC-protected.
