@@ -14,12 +14,22 @@ Built on Proton 11.0's Wine `winhttp.dll`; intended for the single-player listin
 
 > **VAC / anti-cheat disclaimer:** `iw5mp.exe` (the separate multiplayer/PvP listing) is VAC-protected. Using this project or any of its files, hooks, memory patches, or modified DLLs with VAC-protected multiplayer may result in a permanent VAC ban. This project makes **no attempt to bypass, evade, or hide from VAC or any other anti-cheat**. Use it only with the non-VAC single-player listing (`iw5sp.exe`, campaign/Spec Ops), and do not load it in the multiplayer executable.
 
+## Prebuilt DLLs (GitHub Releases)
+
+Prebuilt binaries are attached to the latest GitHub Release rather than committed to `main`:
+
+- **Proton/Linux:** download `winhttp-proton.dll`, rename it to `winhttp.dll`.
+- **Native Windows:** download `winhttp-windows.dll`, rename it to `winhttp.dll`.
+- **Config:** download `mw3fix.ini`.
+
+Source code and build instructions are in this repository.
+
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `winhttp.dll` | The merged Proton/Wine DLL (place next to `iw5mp.exe` / `iw5sp.exe`) |
-| `windows/` | Native Windows build: proxy `winhttp.dll` (no Wine online fix) + ini + install README |
+| GitHub Releases | Prebuilt `winhttp-proton.dll`, `winhttp-windows.dll`, and `mw3fix.ini` (not stored in `main`) |
+| `windows/` | Native Windows build docs + config template |
 | `mw3fix.ini` | Configuration file read from the same folder as `winhttp.dll` |
 | `src/mw3fix.c` | Patcher/config/side-panel logic (C) |
 | `src/mw3fix_overlay.cpp` | D3D9 EndScene hook + ImGui menu (C++) |
@@ -30,7 +40,7 @@ Built on Proton 11.0's Wine `winhttp.dll`; intended for the single-player listin
 
 ## Install
 
-1. Copy `winhttp.dll` and `mw3fix.ini` into the game folder (next to `iw5sp.exe` / `iw5mp.exe`).
+1. Download `winhttp-proton.dll` from Releases and rename it to `winhttp.dll`. Put it and `mw3fix.ini` in the game folder (next to `iw5sp.exe`).
 2. Keep this Steam launch option on the **single-player listing** so Wine loads the local DLL instead of its builtin one:
 
    ```
@@ -101,10 +111,10 @@ It is harmless after the first click and the project does not attempt to work ar
 
 ## Windows build (`windows/`)
 
-For native Windows, use the `windows/` folder instead of the root DLL:
+For native Windows, use the `winhttp-windows.dll` release asset instead of the Proton DLL; `windows/` holds the config template and Windows notes:
 
-- `windows/winhttp.dll` is a native proxy DLL rebuilt with the same fixes and ImGui overlay (including the in-place D3D9 hook and `cg_gun_x` weapon FOV compensation), but forwards all WinHTTP calls to the real Microsoft `C:\Windows\System32\winhttp.dll`, so Windows networking behaves normally and **no Wine online fix is included**.
-- Copy `windows/winhttp.dll` and `windows/mw3fix.ini` next to `iw5sp.exe`; no launch options are needed on Windows.
+- `winhttp-windows.dll` is a native proxy DLL built with the same fixes and ImGui overlay (including the in-place D3D9 hook and `cg_gun_x` weapon FOV compensation), but forwards all WinHTTP calls to the real Microsoft `C:\Windows\System32\winhttp.dll`, so Windows networking behaves normally and **no Wine online fix is included**.
+- Download `winhttp-windows.dll` from Releases, rename it to `winhttp.dll`, and copy it plus `windows/mw3fix.ini` next to `iw5sp.exe`; no launch options are needed on Windows.
 - Everything else (Insert menu, live ini edits, Save/Reload, weapon FOV, ultrawide) works the same.
 
 See `windows/README.md` for full instructions.
@@ -112,9 +122,9 @@ See `windows/README.md` for full instructions.
 ## License
 
 - **Original project code** (`src/mw3fix*`, `src/winhttp_proxy.*`, build scripts, docs) is **MIT** licensed; see `LICENSE`.
-- **Root `winhttp.dll` / Proton build**: modified Wine `winhttp` code is **LGPL-2.1-or-later**; see `LICENSE.LGPL-2.1` and `THIRD_PARTY_NOTICES.md`. The patch, modified sources, and build instructions are included so the Wine-derived parts can be modified and rebuilt.
+- **Proton/Linux `winhttp-proton.dll` release asset**: modified Wine `winhttp` code is **LGPL-2.1-or-later**; see `LICENSE.LGPL-2.1` and `THIRD_PARTY_NOTICES.md`. The patch, modified sources, and build instructions are included so the Wine-derived parts can be modified and rebuilt.
 - **Dear ImGui** (`src/imgui/`) is MIT; see `src/imgui/LICENSE.txt`.
-- **`windows/winhttp.dll`** contains only the MIT project code and ImGui.
+- **`winhttp-windows.dll`** contains only the MIT project code and ImGui.
 
 ## Anti-cheat/Warning
 

@@ -6,11 +6,11 @@
 ./build/build-windows-proxy.sh
 ```
 
-This cross-compiles from Linux with MinGW-w64 (`x86_64-w64-mingw32-gcc/g++`) and writes `build-out/windows/winhttp.dll`. Copy that to `windows/winhttp.dll` when releasing.
+This cross-compiles from Linux with MinGW-w64 (`x86_64-w64-mingw32-gcc/g++`) and writes `build-out/windows/winhttp.dll`. Upload that file to GitHub Releases as `winhttp-windows.dll` (do not commit the binary to `main`).
 
 ## Proton/Linux `winhttp.dll`
 
-The root `winhttp.dll` is a rebuilt Wine `winhttp` builtin from the **Proton 11.0 Wine source tree**, with:
+The Proton build is published as the `winhttp-proton.dll` release asset. Locally it is built as `winhttp.dll` from a rebuilt Wine `winhttp` builtin from the **Proton 11.0 Wine source tree**, with:
 
 1. `build/proton-winhttp.patch` applied to `dlls/winhttp/main.c`, `Makefile.in`, and `request.c` (the online reply-state fix).
 2. These files copied into the Wine tree's `dlls/winhttp/`:
@@ -26,6 +26,14 @@ The root `winhttp.dll` is a rebuilt Wine `winhttp` builtin from the **Proton 11.
 
 See `src/` for the current patcher, overlay, and proxy sources. The root `mw3fix.ini` documents the runtime configuration.
 
+## Release assets
+
+GitHub Release assets (not committed to `main`):
+
+- `winhttp-proton.dll` — built from `winhttp.dll` (Proton/Linux)
+- `winhttp-windows.dll` — built from `windows/winhttp.dll` (native Windows proxy)
+- `mw3fix.ini` — default configuration template
+
 ## Licensing note
 
-The root `winhttp.dll` contains modified Wine code under LGPL-2.1-or-later. The patch and build instructions here provide the source needed to rebuild it; see `../LICENSE`, `../LICENSE.LGPL-2.1`, and `../THIRD_PARTY_NOTICES.md`. Project-specific helper sources are MIT licensed.
+The Proton build (`winhttp-proton.dll`) contains modified Wine code under LGPL-2.1-or-later. The patch and build instructions here provide the source needed to rebuild it; see `../LICENSE`, `../LICENSE.LGPL-2.1`, and `../THIRD_PARTY_NOTICES.md`. Project-specific helper sources are MIT licensed.

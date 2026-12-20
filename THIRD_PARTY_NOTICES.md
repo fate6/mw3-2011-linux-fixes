@@ -9,16 +9,16 @@ except where noted below.
 
 ## Wine — LGPL-2.1-or-later
 
-The root `winhttp.dll` is a modified build of Wine's `winhttp` builtin DLL from
-the Proton 11.0 Wine source tree (Wine 11.0 code). Wine is licensed under the
-GNU Lesser General Public License, version 2.1 or later; the full license text
-is in `LICENSE.LGPL-2.1`.
+The Proton `winhttp-proton.dll` release asset is a modified build of Wine's
+`winhttp` builtin DLL from the Proton 11.0 Wine source tree (Wine 11.0 code).
+Wine is licensed under the GNU Lesser General Public License, version 2.1 or
+later; the full license text is in `LICENSE.LGPL-2.1`.
 
 The following are Wine-derived / LGPL-2.1-or-later material, not MIT:
 
 - `build/proton-winhttp.patch` — modifications to Wine's `dlls/winhttp/`
-- `winhttp.dll` — the compiled modified Wine DLL (distributed as a whole under
-  LGPL-2.1-or-later because it contains Wine code)
+- `winhttp-proton.dll` — the compiled modified Wine DLL (distributed as a whole
+  under LGPL-2.1-or-later because it contains Wine code)
 - Any Wine source files or modified Wine binaries you build from the patch
 
 Corresponding source: the upstream Proton 11.0 Wine source tree plus
@@ -34,8 +34,9 @@ modify and rebuild the Wine parts.
 
 ## Windows proxy
 
-`windows/winhttp.dll` contains the project's original MIT-licensed proxy and
-helper code plus Dear ImGui (MIT). It does not contain Wine code.
+The `winhttp-windows.dll` release asset contains the project's original
+MIT-licensed proxy and helper code plus Dear ImGui (MIT). It does not contain
+Wine code.
 
 ## References and credits
 

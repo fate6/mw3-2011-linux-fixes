@@ -8,3 +8,7 @@
 *.bak-*
 __pycache__/
 /build-out/
+
+# Prebuilt binaries are shipped as GitHub Release assets, not committed to main
+/winhttp.dll
+/windows/winhttp.dll

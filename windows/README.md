@@ -2,12 +2,12 @@
 
 > **VAC / anti-cheat disclaimer:** `iw5mp.exe` (the separate multiplayer/PvP listing) is VAC-protected. Using this project or any of its files, hooks, memory patches, or modified DLLs with VAC-protected multiplayer may result in a permanent VAC ban. This project makes **no attempt to bypass, evade, or hide from VAC or any other anti-cheat**. Use it only with the non-VAC single-player listing (`iw5sp.exe`, campaign/Spec Ops), and do not load it in the multiplayer executable.
 
-This folder is the **native Windows** build. It contains the same gameplay fixes as the Proton build but **not** Wine's winhttp implementation or the Wine online-fix patch.
+This folder contains docs and the config template for the **native Windows** build. The prebuilt DLL is published on the repo's Releases page as `winhttp-windows.dll`. It contains the same gameplay fixes as the Proton build but **not** Wine's winhttp implementation or the Wine online-fix patch.
 
 ## What is different from the Proton build
 
-- The Proton `winhttp.dll` is a rebuilt Wine `winhttp.dll` with the online `REQUEST_RESPONSE_STATE_REPLY_RECEIVED` workaround.
-- This Windows `winhttp.dll` is a lightweight **proxy** that forwards all 15 `WinHttp*` functions imported by MW3 to the real Microsoft `C:\Windows\System32\winhttp.dll`. Windows networking behaves exactly like stock Windows; there is no online fix to apply.
+- The Proton `winhttp-proton.dll` release asset is a rebuilt Wine `winhttp.dll` with the online `REQUEST_RESPONSE_STATE_REPLY_RECEIVED` workaround.
+- The Windows `winhttp-windows.dll` release asset is a lightweight **proxy** that forwards all 15 `WinHttp*` functions imported by MW3 to the real Microsoft `C:\Windows\System32\winhttp.dll`. Windows networking behaves exactly like stock Windows; there is no online fix to apply.
 - All other features are included and identical:
   - FPS (`com_maxfps`)
   - World FOV (`cg_fov`)
@@ -18,9 +18,10 @@ This folder is the **native Windows** build. It contains the same gameplay fixes
 
 ## Install on Windows
 
-1. Copy `winhttp.dll` and `mw3fix.ini` from this folder into the Steam MW3 game folder next to `iw5sp.exe` (the single-player listing).
-2. Launch the game from the **single-player listing** in Steam (campaign / Spec Ops). No launch options are required — Windows loads the local `winhttp.dll` automatically.
-3. Press **Insert** in-game to open the menu.
+1. Download `winhttp-windows.dll` from this repo's Releases page and rename it to `winhttp.dll`.
+2. Copy the renamed `winhttp.dll` and `mw3fix.ini` into the Steam MW3 game folder next to `iw5sp.exe` (the single-player listing).
+3. Launch the game from the **single-player listing** in Steam (campaign / Spec Ops). No launch options are required — Windows loads the local `winhttp.dll` automatically.
+4. Press **Insert** in-game to open the menu.
 
 The same `mw3fix.ini` keys apply:
 
