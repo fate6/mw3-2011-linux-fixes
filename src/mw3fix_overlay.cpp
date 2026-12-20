@@ -333,6 +333,71 @@ static HRESULT STDMETHODCALLTYPE hook_EndScene(IDirect3DDevice9 *device)
                 }
             }
 
+#ifdef MW3FIX_MODLOADER
+            ImGui::SeparatorText("Enhancements (modloader)");
+            {
+                static const char *camo_names[] = {
+                    "Off", "Classic", "Snow", "Multicam", "Digital Urban", "Hex",
+                    "Choco", "Snake", "Blue", "Red", "Autumn", "Gold",
+                    "Marine", "Winter"
+                };
+                int value = cfg.weapon_camo;
+                if (value < 0) value = 0;
+                if (value > 13) value = 13;
+                if (ImGui::Combo("Default weapon camo", &value, camo_names, IM_ARRAYSIZE(camo_names)))
+                    cfg.weapon_camo = value;
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Default camo for weapons without a per-weapon override.\n"
+                                      "Picked-up/dropped weapons keep their existing camo.\n"
+                                      "Survival/mission camo availability depends on loaded assets.\n"
+                                      "0 = off.");
+            }
+            {
+                static const char *override_names[] = {
+                    "Default", "Off", "Classic", "Snow", "Multicam", "Digital Urban", "Hex",
+                    "Choco", "Snake", "Blue", "Red", "Autumn", "Gold",
+                    "Marine", "Winter"
+                };
+                int count = mw3fix_camo_count();
+                ImGui::SeparatorText("Per-weapon camo (saved in mw3fix.ini)");
+                if (count == 0)
+                {
+                    ImGui::TextWrapped("No camo-capable weapons loaded yet. Enter Survival or a mission, then reopen this menu.");
+                }
+                else
+                {
+                    ImGui::BeginChild("weapon_camo_list", ImVec2(0.0f, 190.0f), true);
+                    for (int i = 0; i < count; i++)
+                    {
+                        char raw[64], disp[64], label[96];
+                        int ov = -1;
+                        if (!mw3fix_camo_info(i, raw, sizeof(raw), &ov)) continue;
+                        if (strncmp(raw, "iw5_", 4) == 0) snprintf(disp, sizeof(disp), "%s", raw + 4);
+                        else snprintf(disp, sizeof(disp), "%s", raw);
+                        {
+                            size_t dl = strlen(disp);
+                            if (dl > 3 && strcmp(disp + dl - 3, "_mp") == 0) disp[dl - 3] = 0;
+                        }
+                        snprintf(label, sizeof(label), "%s##camo%d", disp, i);
+                        int sel = ov < 0 ? 0 : (ov > 13 ? 14 : ov + 1);
+                        ImGui::SetNextItemWidth(230.0f);
+                        ImGui::PushID(i);
+                        if (ImGui::Combo(label, &sel, override_names, IM_ARRAYSIZE(override_names)))
+                        {
+                            int nv = sel == 0 ? -1 : sel - 1;
+                            mw3fix_camo_set_override(i, nv);
+                        }
+                        ImGui::PopID();
+                    }
+                    ImGui::EndChild();
+                    if (ImGui::Button("Reset per-weapon camos"))
+                        mw3fix_camo_reset_overrides();
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Removes all per-weapon entries; every weapon follows the default camo.");
+                }
+            }
+#endif
+
             {
                 bool enabled = cfg.debug != 0;
                 if (ImGui::Checkbox("Debug log", &enabled))
@@ -366,8 +431,12 @@ static HRESULT STDMETHODCALLTYPE hook_EndScene(IDirect3DDevice9 *device)
                 cfg.ultrawide = 1;
                 cfg.aspect_override = 0.0f;
                 cfg.aniso = 16;
+                cfg.weapon_camo = 0;
                 cfg.debug = 0;
                 mw3fix_set_config(&cfg);
+#ifdef MW3FIX_MODLOADER
+                mw3fix_camo_reset_overrides();
+#endif
             }
 
             if (ImGui::GetTime() < g_save_notice_until)

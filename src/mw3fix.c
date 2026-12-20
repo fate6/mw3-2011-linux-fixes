@@ -163,6 +163,75 @@ static int key_is(const char *key, const char *want)
     return *key == 0 && *want == 0;
 }
 
+#define MW3_CAMO_MAX_PREFS 128
+#define MW3_CAMO_NAME_LEN 64
+
+struct mw3_camo_pref
+{
+    char name[MW3_CAMO_NAME_LEN];
+    int camo;
+};
+
+static struct mw3_camo_pref g_camo_prefs[MW3_CAMO_MAX_PREFS];
+static int g_camo_pref_count;
+static volatile LONG g_camo_prefs_rev = 1;
+
+static int key_has_prefix_ci(const char *key, const char *prefix)
+{
+    while (*prefix && *key)
+    {
+        char a = *key, b = *prefix;
+        if (a >= 'A' && a <= 'Z') a += 'a' - 'A';
+        if (b >= 'A' && b <= 'Z') b += 'a' - 'A';
+        if (a != b) return 0;
+        key++; prefix++;
+    }
+    return *prefix == 0;
+}
+
+static void camo_pref_set(const char *name, int camo)
+{
+    int i;
+    if (!name || !name[0]) return;
+    for (i = 0; i < g_camo_pref_count; i++)
+    {
+        if (strcmp(g_camo_prefs[i].name, name) == 0)
+        {
+            if (camo < 0)
+            {
+                for (; i + 1 < g_camo_pref_count; i++)
+                    g_camo_prefs[i] = g_camo_prefs[i + 1];
+                g_camo_pref_count--;
+            }
+            else
+            {
+                if (camo > 13) camo = 13;
+                g_camo_prefs[i].camo = camo;
+            }
+            InterlockedIncrement(&g_camo_prefs_rev);
+            return;
+        }
+    }
+    if (camo < 0 || g_camo_pref_count >= MW3_CAMO_MAX_PREFS) return;
+    if (camo > 13) camo = 13;
+    snprintf(g_camo_prefs[g_camo_pref_count].name, MW3_CAMO_NAME_LEN, "%s", name);
+    g_camo_prefs[g_camo_pref_count].camo = camo;
+    g_camo_pref_count++;
+    InterlockedIncrement(&g_camo_prefs_rev);
+}
+
+static int camo_pref_get(const char *name)
+{
+    int i;
+    if (!name || !name[0]) return -1;
+    for (i = 0; i < g_camo_pref_count; i++)
+    {
+        if (strcmp(g_camo_prefs[i].name, name) == 0)
+            return g_camo_prefs[i].camo;
+    }
+    return -1;
+}
+
 static void load_config(struct mw3_config *cfg)
 {
     HANDLE h;
@@ -178,8 +247,11 @@ static void load_config(struct mw3_config *cfg)
     cfg->ultrawide = 1;
     cfg->aspect_override = 0.0f;
     cfg->aniso = 16;
+    cfg->weapon_camo = 0;
     cfg->debug = 0;
     g_debug = 0;
+    g_camo_pref_count = 0;
+    InterlockedIncrement(&g_camo_prefs_rev);
 
     if (!g_ini_path[0]) return;
     h = CreateFileW(g_ini_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -212,7 +284,13 @@ static void load_config(struct mw3_config *cfg)
                 else if (key_is(key, "aspect")) cfg->aspect_override = (float)atof(val);
                 else if (key_is(key, "weapon_fov")) cfg->weapon_fov = (float)atof(val);
                 else if (key_is(key, "aniso")) cfg->aniso = atoi(val);
+                else if (key_is(key, "weapon_camo")) cfg->weapon_camo = atoi(val);
                 else if (key_is(key, "debug")) { cfg->debug = atoi(val) ? 1 : 0; g_debug = cfg->debug; }
+                else if (key_has_prefix_ci(key, "camo_") && key[5])
+                {
+                    int cv = atoi(val);
+                    if (cv >= 0 && cv <= 13) camo_pref_set(key + 5, cv);
+                }
             }
         }
         line = end ? end + 1 : NULL;
@@ -247,6 +325,8 @@ void mw3fix_set_config(const struct mw3_config *in)
     c.aspect_override = clamp_float(c.aspect_override, 0.0f, 4.0f);
     if (c.aniso < 0) c.aniso = 0;
     if (c.aniso > 16) c.aniso = 16;
+    if (c.weapon_camo < 0) c.weapon_camo = 0;
+    if (c.weapon_camo > 15) c.weapon_camo = 15;
     c.debug = c.debug ? 1 : 0;
     g_cfg = c;
     g_debug = c.debug;
@@ -254,8 +334,8 @@ void mw3fix_set_config(const struct mw3_config *in)
 
 int mw3fix_save_config_to_ini(void)
 {
-    char buf[1024];
-    int n;
+    char buf[8192];
+    int n, i;
     HANDLE h;
     DWORD written;
 
@@ -272,10 +352,18 @@ int mw3fix_save_config_to_ini(void)
         "ultrawide=%d\r\n"
         "aspect=%.7f\r\n"
         "aniso=%d\r\n"
+        "weapon_camo=%d\r\n"
         "debug=%d\r\n",
         g_cfg.fps, g_cfg.fov, g_cfg.weapon_fov, g_cfg.sens_scale,
-        g_cfg.ultrawide, g_cfg.aspect_override, g_cfg.aniso, g_cfg.debug);
+        g_cfg.ultrawide, g_cfg.aspect_override, g_cfg.aniso, g_cfg.weapon_camo, g_cfg.debug);
     if (n <= 0 || n >= (int)sizeof(buf)) return 0;
+    for (i = 0; i < g_camo_pref_count; i++)
+    {
+        int r = snprintf(buf + n, sizeof(buf) - (size_t)n,
+                         "camo_%s=%d\r\n", g_camo_prefs[i].name, g_camo_prefs[i].camo);
+        if (r <= 0 || r >= (int)(sizeof(buf) - (size_t)n)) break;
+        n += r;
+    }
 
     h = CreateFileW(g_ini_path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                     NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -951,9 +1039,11 @@ static BYTE *alloc_near(BYTE *site, size_t size)
 static void write_jmp_stub(BYTE *p, void *fn)
 {
     uint64_t a = (uint64_t)(uintptr_t)fn;
-    p[0] = 0x48; p[1] = 0xB8;
+    /* Use r11 as the scratch register so trampolines do not clobber rax;
+     * the viewmodel update prologue (mov rax, rsp) relies on rax. */
+    p[0] = 0x49; p[1] = 0xBB;
     memcpy(p + 2, &a, 8);
-    p[10] = 0xFF; p[11] = 0xE0;
+    p[10] = 0x41; p[11] = 0xFF; p[12] = 0xE3;
 }
 
 static int patch_call_site(BYTE *site, BYTE *tramp)
@@ -981,6 +1071,347 @@ static void install_weapon_fov_hooks(struct mw3_state *st, int is_mp, const stru
     (void)st; (void)is_mp; (void)cfg;
     log_msg("mw3fix: weapon FOV split uses cg_gun_x pullback (viewmodel code hooks disabled)");
 }
+
+
+#ifdef MW3FIX_MODLOADER
+/*
+ * Modloader: per-weapon camo system.
+ *
+ * MW3 keeps per-camo viewmodel models in weaponDef.gunXModel
+ * (weaponDef+0x8, array of XModel*, entries named viewmodel_*_iw5[_camo])
+ * and per-camo world models in weaponDef.worldModel (weaponDef+0x2f0,
+ * entries named weapon_*_iw5[_camo]).  Survival ships the camo models for
+ * all primary weapons, but the runtime weaponDef points index 0 at the base
+ * viewmodel.  For each camo-capable weapon this module saves the original
+ * gunXModel[0] pointer and points it at the selected camo entry; untouched
+ * camo indices keep dropped/picked-up weapons' own camo.  worldModel is left
+ * untouched so enemy/AI and world pickup guns do not inherit the player's
+ * selected camo.
+ *
+ * Per-weapon choices live in a preference table keyed by the weapon's
+ * iw5_*_mp name and are saved as `camo_<weapon>=<index>` in mw3fix.ini.
+ * A weapon without an explicit preference follows the global weapon_camo.
+ */
+#define CAMO_MAX_WEAPON_BASE 256
+#define CAMO_MAX_WEAPONS 128
+#define CAMO_RESCAN_TICKS 5
+
+typedef char *(*mw3_weapon_name_fn)(uint32_t, unsigned char, char *, int);
+
+struct camo_weapon_entry
+{
+    int base;
+    int valid;
+    uint64_t wd;
+    uintptr_t gx;
+    uint64_t orig_gx;
+    int has_world;
+    uintptr_t world;
+    uint64_t orig_world;
+    char name[MW3_CAMO_NAME_LEN];
+};
+
+static struct camo_weapon_entry g_camo_weapons[CAMO_MAX_WEAPONS];
+static int g_camo_weapon_count;
+static mw3_weapon_name_fn g_camo_name_builder;
+
+static int camo_range_readable(const void *p, size_t len)
+{
+    MEMORY_BASIC_INFORMATION mbi;
+    uintptr_t a = (uintptr_t)p;
+    if (!p || a < 0x10000) return 0;
+    if (!VirtualQuery(p, &mbi, sizeof(mbi))) return 0;
+    if (mbi.State != MEM_COMMIT) return 0;
+    if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return 0;
+    return a >= (uintptr_t)mbi.BaseAddress &&
+           a + len <= (uintptr_t)mbi.BaseAddress + mbi.RegionSize;
+}
+
+static int camo_read_u64(uintptr_t addr, uint64_t *out)
+{
+    if (!camo_range_readable((const void *)addr, 8)) return 0;
+    *out = *(uint64_t *)addr;
+    return 1;
+}
+
+/* gunXModel/worldModel entries are XModel* directly; XModel.name is at +0. */
+static int camo_read_asset_name(uint64_t model_ptr, char *out, size_t maxlen)
+{
+    uint64_t name_ptr = 0;
+    size_t i;
+    out[0] = 0;
+    if (!model_ptr || !camo_read_u64((uintptr_t)model_ptr, &name_ptr) || !name_ptr) return 0;
+    if (!camo_range_readable((const void *)(uintptr_t)name_ptr, 4)) return 0;
+    for (i = 0; i + 1 < maxlen && i < 120; i++)
+    {
+        char ch;
+        if (!camo_range_readable((const void *)(uintptr_t)(name_ptr + i), 1)) break;
+        ch = *(const char *)(uintptr_t)(name_ptr + i);
+        if (!ch) break;
+        if ((unsigned char)ch < 0x20 || (unsigned char)ch > 0x7e) { out[0] = 0; return 0; }
+        out[i] = ch;
+    }
+    out[i] = 0;
+    return out[0] != 0;
+}
+
+static void camo_make_weapon_name(int base, char *out, size_t cap)
+{
+    out[0] = 0;
+    if (g_camo_name_builder)
+    {
+        char buf[128];
+        size_t i;
+        const char *src;
+        buf[0] = 0;
+        g_camo_name_builder((uint32_t)base, 0, buf, (int)sizeof(buf));
+        buf[sizeof(buf) - 1] = 0;
+        for (i = 0, src = buf; *src && i + 1 < cap; src++)
+        {
+            char c = *src;
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                (c >= '0' && c <= '9') || c == '_')
+                out[i++] = c;
+        }
+        out[i] = 0;
+    }
+    if (!out[0]) snprintf(out, cap, "base_%d", base);
+}
+
+static int camo_weapon_index_by_name(const char *name)
+{
+    int i;
+    for (i = 0; i < g_camo_weapon_count; i++)
+        if (strcmp(g_camo_weapons[i].name, name) == 0) return i;
+    return -1;
+}
+
+static void camo_scan_weapon_table(struct mw3_state *st)
+{
+    uintptr_t table = (uintptr_t)(st->base + 0x4e8e60);
+    int base, seen = 0, prev_count = g_camo_weapon_count;
+    int i;
+
+    for (i = 0; i < g_camo_weapon_count; i++) g_camo_weapons[i].valid = 0;
+    if ((size_t)0x4e8e60 + CAMO_MAX_WEAPON_BASE * 8 <= st->size &&
+        camo_range_readable((const void *)table, CAMO_MAX_WEAPON_BASE * 8))
+    {
+        for (base = 1; base < CAMO_MAX_WEAPON_BASE; base++)
+        {
+            uint64_t wd = 0, gx = 0, orig = 0, wptr = 0, orig_world = 0;
+            char n0[80], wname[80], name[MW3_CAMO_NAME_LEN];
+            int k, has_camo = 0, has_world = 0, idx;
+            struct camo_weapon_entry *e;
+
+            if (!camo_read_u64(table + (uintptr_t)base * 8, &wd) || !wd) continue;
+            if (!camo_range_readable((const void *)(uintptr_t)wd, 0x318)) continue;
+            if (!camo_read_u64((uintptr_t)(wd + 8), &gx) || !gx) continue;
+            if (!camo_range_readable((const void *)(uintptr_t)gx, 0x80)) continue;
+            if (!camo_read_u64((uintptr_t)gx, &orig) || !orig) continue;
+            n0[0] = 0;
+            if (!camo_read_asset_name(orig, n0, sizeof(n0)) || strncmp(n0, "viewmodel_", 10) != 0) continue;
+
+            for (k = 1; k <= 13; k++)
+            {
+                uint64_t cand = 0;
+                char cn[80];
+                if (!camo_read_u64((uintptr_t)(gx + (uintptr_t)k * 8), &cand) || !cand || cand == orig) continue;
+                cn[0] = 0;
+                if (camo_read_asset_name(cand, cn, sizeof(cn)) && strncmp(cn, "viewmodel_", 10) == 0)
+                {
+                    has_camo = 1;
+                    break;
+                }
+            }
+            if (!has_camo) continue;
+
+            if (camo_read_u64((uintptr_t)(wd + 0x2f0), &wptr) && wptr &&
+                camo_range_readable((const void *)(uintptr_t)wptr, 0x80) &&
+                camo_read_u64((uintptr_t)wptr, &orig_world) && orig_world)
+            {
+                wname[0] = 0;
+                if (camo_read_asset_name(orig_world, wname, sizeof(wname)) &&
+                    strncmp(wname, "weapon_", 7) == 0)
+                    has_world = 1;
+            }
+
+            camo_make_weapon_name(base, name, sizeof(name));
+            idx = camo_weapon_index_by_name(name);
+            if (idx < 0)
+            {
+                if (g_camo_weapon_count >= CAMO_MAX_WEAPONS) continue;
+                idx = g_camo_weapon_count++;
+                memset(&g_camo_weapons[idx], 0, sizeof(g_camo_weapons[idx]));
+                snprintf(g_camo_weapons[idx].name, sizeof(g_camo_weapons[idx].name), "%s", name);
+                g_camo_weapons[idx].base = base;
+                g_camo_weapons[idx].wd = wd;
+                g_camo_weapons[idx].gx = (uintptr_t)gx;
+                g_camo_weapons[idx].orig_gx = orig;
+                g_camo_weapons[idx].has_world = has_world;
+                g_camo_weapons[idx].world = has_world ? (uintptr_t)wptr : 0;
+                g_camo_weapons[idx].orig_world = has_world ? orig_world : 0;
+            }
+            else
+            {
+                e = &g_camo_weapons[idx];
+                /* Keep the saved original index-0 pointers while this same
+                 * weaponDef is live; only refresh them if the game supplied a
+                 * new weaponDef/gunXModel allocation (e.g. after a map load). */
+                if (e->wd != wd || e->gx != (uintptr_t)gx || e->base != base)
+                {
+                    e->base = base;
+                    e->wd = wd;
+                    e->gx = (uintptr_t)gx;
+                    e->orig_gx = orig;
+                }
+                if (has_world)
+                {
+                    if (!e->has_world || e->world != (uintptr_t)wptr)
+                    {
+                        e->orig_world = orig_world;
+                        e->has_world = 1;
+                        e->world = (uintptr_t)wptr;
+                    }
+                }
+                else
+                {
+                    e->has_world = 0;
+                    e->world = 0;
+                    e->orig_world = 0;
+                }
+            }
+            g_camo_weapons[idx].valid = 1;
+            seen++;
+        }
+    }
+    if (seen != prev_count)
+        log_msg("mw3fix: modloader: camo scan found %d camo-capable weapons (total %d)", seen, g_camo_weapon_count);
+}
+
+static void camo_write_ptr(uintptr_t addr, uint64_t value)
+{
+    DWORD old_protect;
+    if (!camo_range_readable((const void *)addr, 8)) return;
+    if (!VirtualProtect((void *)addr, 8, PAGE_EXECUTE_READWRITE, &old_protect)) return;
+    *(uint64_t *)addr = value;
+    VirtualProtect((void *)addr, 8, old_protect, &old_protect);
+    FlushInstructionCache(GetCurrentProcess(), (void *)addr, 8);
+}
+
+static void camo_apply_all(struct mw3_state *st)
+{
+    int i, global = g_cfg.weapon_camo;
+    (void)st;
+    if (global < 0) global = 0;
+    if (global > 13) global = 13;
+
+    for (i = 0; i < g_camo_weapon_count; i++)
+    {
+        struct camo_weapon_entry *w = &g_camo_weapons[i];
+        int ov, want, desired_applied = 0;
+        uint64_t desired_gx, desired_world, cur = 0;
+
+        if (!w->valid) continue;
+        ov = camo_pref_get(w->name);
+        want = ov >= 0 ? ov : global;
+        if (want < 0) want = 0;
+        if (want > 13) want = 13;
+
+        /* Viewmodel [0] */
+        desired_gx = w->orig_gx;
+        if (want > 0)
+        {
+            uint64_t cand = 0;
+            char cn[80];
+            cn[0] = 0;
+            if (camo_read_u64(w->gx + (uintptr_t)want * 8, &cand) && cand && cand != w->orig_gx &&
+                camo_read_asset_name(cand, cn, sizeof(cn)) && strncmp(cn, "viewmodel_", 10) == 0)
+                desired_gx = cand;
+        }
+        if (camo_read_u64(w->gx, &cur) && cur != desired_gx)
+        {
+            char oldn[80], newn[80];
+            oldn[0] = newn[0] = 0;
+            camo_read_asset_name(cur, oldn, sizeof(oldn));
+            camo_read_asset_name(desired_gx, newn, sizeof(newn));
+            camo_write_ptr(w->gx, desired_gx);
+            desired_applied = 1;
+            log_msg("mw3fix: modloader: camo %s viewmodel %s -> %s",
+                    w->name, oldn[0] ? oldn : "?", newn[0] ? newn : "?");
+        }
+
+        /* Do not patch worldModel[0]: that table is shared by enemies, AI
+         * and world pickups, so changing it gave every NPC the same camo.
+         * gunXModel is the first-person viewmodel set only, so patching its
+         * index 0 affects the local player's held viewmodel. */
+        (void)desired_applied;
+    }
+}
+
+static void install_modloader_hooks(struct mw3_state *st)
+{
+    if ((size_t)0x4e8e60 + 16 > st->size)
+    {
+        log_msg("mw3fix: modloader: weapon class table RVA outside module");
+        return;
+    }
+    if ((size_t)0x21140 + 16 <= st->size)
+        g_camo_name_builder = (mw3_weapon_name_fn)(st->base + 0x21140);
+    g_camo_weapon_count = 0;
+    camo_scan_weapon_table(st);
+    camo_apply_all(st);
+    log_msg("mw3fix: modloader: build active (per-weapon camo, global default=%d, weapons=%d)",
+            g_cfg.weapon_camo, g_camo_weapon_count);
+}
+
+static void camo_tick(struct mw3_state *st)
+{
+    static int scan_counter;
+    scan_counter++;
+    if (scan_counter >= CAMO_RESCAN_TICKS)
+    {
+        scan_counter = 0;
+        camo_scan_weapon_table(st);
+    }
+    camo_apply_all(st);
+}
+
+int mw3fix_camo_count(void)
+{
+    return g_camo_weapon_count;
+}
+
+int mw3fix_camo_info(int index, char *name, int name_cap, int *override)
+{
+    if (index < 0 || index >= g_camo_weapon_count) return 0;
+    if (name && name_cap > 0)
+        snprintf(name, (size_t)name_cap, "%s", g_camo_weapons[index].name);
+    if (override) *override = camo_pref_get(g_camo_weapons[index].name);
+    return 1;
+}
+
+void mw3fix_camo_set_override(int index, int override)
+{
+    if (index < 0 || index >= g_camo_weapon_count) return;
+    camo_pref_set(g_camo_weapons[index].name, override);
+}
+
+void mw3fix_camo_reset_overrides(void)
+{
+    g_camo_pref_count = 0;
+    InterlockedIncrement(&g_camo_prefs_rev);
+}
+
+#else
+static void install_modloader_hooks(struct mw3_state *st)
+{
+    (void)st;
+}
+static void camo_tick(struct mw3_state *st)
+{
+    (void)st;
+}
+#endif
 
 static DWORD WINAPI worker_thread(LPVOID arg)
 {
@@ -1015,10 +1446,10 @@ static DWORD WINAPI worker_thread(LPVOID arg)
     load_config(&g_cfg);
     cfg = g_cfg;
     log_msg("mw3fix: loaded in %ls (fps=%d fov=%d/1000 weapon_fov=%d/1000 sens_scale=%d/1000 "
-            "ultrawide=%d aspect=%d/1000 aniso=%d debug=%d)",
+            "ultrawide=%d aspect=%d/1000 aniso=%d weapon_camo=%d debug=%d)",
             exe_name, cfg.fps, (int)(cfg.fov * 1000.0f), (int)(cfg.weapon_fov * 1000.0f),
             (int)(cfg.sens_scale * 1000.0f), cfg.ultrawide,
-            (int)(cfg.aspect_override * 1000.0f), cfg.aniso, g_debug);
+            (int)(cfg.aspect_override * 1000.0f), cfg.aniso, cfg.weapon_camo, g_debug);
 #ifdef MW3FIX_WINDOWS_PROXY
     log_msg("mw3fix: Windows proxy build (native winhttp forwarding; no Wine online fix)");
 #else
@@ -1051,6 +1482,7 @@ static DWORD WINAPI worker_thread(LPVOID arg)
     resolve_dvars(&st);
     resolve_aspect(&st);
     install_weapon_fov_hooks(&st, _wcsicmp(exe_name, L"iw5mp.exe") == 0, &cfg);
+    install_modloader_hooks(&st);
 
     for (;;)
     {
@@ -1062,6 +1494,7 @@ static DWORD WINAPI worker_thread(LPVOID arg)
                 verbose = 0;
         }
         apply_aspect(&st, &cfg);
+        camo_tick(&st);
         Sleep(100);
     }
     return 0;
