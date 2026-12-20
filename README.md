@@ -19,7 +19,7 @@ Built on Proton 11.0's Wine `winhttp.dll`; intended for the single-player listin
 | File | Purpose |
 | --- | --- |
 | `winhttp.dll` | The merged Proton/Wine DLL (place next to `iw5mp.exe` / `iw5sp.exe`) |
-| `windows/` | Native Windows build for a friend: proxy `winhttp.dll` (no Wine online fix) + ini + install README |
+| `windows/` | Native Windows build: proxy `winhttp.dll` (no Wine online fix) + ini + install README |
 | `mw3fix.ini` | Configuration file read from the same folder as `winhttp.dll` |
 | `src/mw3fix.c` | Patcher/config/side-panel logic (C) |
 | `src/mw3fix_overlay.cpp` | D3D9 EndScene hook + ImGui menu (C++) |
@@ -95,7 +95,7 @@ debug=0
 
 ## Windows build (`windows/`)
 
-For a friend running Windows, use the `windows/` folder instead of the root DLL:
+For native Windows, use the `windows/` folder instead of the root DLL:
 
 - `windows/winhttp.dll` is a native proxy DLL rebuilt with the same fixes and ImGui overlay (including the in-place D3D9 hook and `cg_gun_x` weapon FOV compensation), but forwards all WinHTTP calls to the real Microsoft `C:\Windows\System32\winhttp.dll`, so Windows networking behaves normally and **no Wine online fix is included**.
 - Copy `windows/winhttp.dll` and `windows/mw3fix.ini` next to `iw5sp.exe`; no launch options are needed on Windows.

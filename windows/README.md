@@ -2,7 +2,7 @@
 
 > **VAC / anti-cheat disclaimer:** `iw5mp.exe` (the separate multiplayer/PvP listing) is VAC-protected. Using this project or any of its files, hooks, memory patches, or modified DLLs with VAC-protected multiplayer may result in a permanent VAC ban. This project makes **no attempt to bypass, evade, or hide from VAC or any other anti-cheat**. Use it only with the non-VAC single-player listing (`iw5sp.exe`, campaign/Spec Ops), and do not load it in the multiplayer executable.
 
-This folder is the **native Windows** build for a friend running Windows. It contains the same gameplay fixes as the Proton build but **not** Wine's winhttp implementation or the Wine online-fix patch.
+This folder is the **native Windows** build. It contains the same gameplay fixes as the Proton build but **not** Wine's winhttp implementation or the Wine online-fix patch.
 
 ## What is different from the Proton build
 
