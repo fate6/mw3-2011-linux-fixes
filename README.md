@@ -30,9 +30,8 @@ Built on Proton 11.0's Wine `winhttp.dll`; intended for the single-player listin
 
 ## Install
 
-1. The game does not ship a `winhttp.dll` in its folder; this project adds one. If you previously placed a `winhttp.dll` there (for example, an older build), replace it with this one.
-2. Copy `winhttp.dll` and `mw3fix.ini` into the game folder (next to `iw5sp.exe` / `iw5mp.exe`).
-3. Keep this Steam launch option on the **single-player listing** so Wine loads the local DLL instead of its builtin one:
+1. Copy `winhttp.dll` and `mw3fix.ini` into the game folder (next to `iw5sp.exe` / `iw5mp.exe`).
+2. Keep this Steam launch option on the **single-player listing** so Wine loads the local DLL instead of its builtin one:
 
    ```
    WINEDLLOVERRIDES="winhttp=n,b" %command%
@@ -40,7 +39,7 @@ Built on Proton 11.0's Wine `winhttp.dll`; intended for the single-player listin
 
    The separate multiplayer listing does not share that launch option; without the override Proton uses its builtin `winhttp.dll` and this DLL is not loaded there.
 
-4. For 21:9, set the game resolution to `3440x1440` (for multiplayer edit `players2/config_mp.cfg`; for single-player/Spec Ops edit `players2/config.cfg`):
+3. For 21:9, set the game resolution to `3440x1440` (for multiplayer edit `players2/config_mp.cfg`; for single-player/Spec Ops edit `players2/config.cfg`):
 
    ```
    seta r_mode "3440x1440"
