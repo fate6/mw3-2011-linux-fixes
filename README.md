@@ -30,7 +30,7 @@ Built on Proton 11.0's Wine `winhttp.dll`; intended for the single-player listin
 
 ## Install
 
-1. Back up any existing `winhttp.dll` in the MW3 game folder.
+1. The game does not ship a `winhttp.dll` in its folder; this project adds one. If you previously placed a `winhttp.dll` there (for example, an older build), replace it with this one.
 2. Copy `winhttp.dll` and `mw3fix.ini` into the game folder (next to `iw5sp.exe` / `iw5mp.exe`).
 3. Keep this Steam launch option on the **single-player listing** so Wine loads the local DLL instead of its builtin one:
 

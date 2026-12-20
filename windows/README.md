@@ -18,7 +18,7 @@ This folder is the **native Windows** build for a friend running Windows. It con
 
 ## Install on Windows
 
-1. Back up any existing `winhttp.dll` in the game folder (normally there is none there).
+1. The game does not ship a `winhttp.dll` in its folder; this project adds one. If you previously placed a `winhttp.dll` there (for example, an older build), replace it with this one.
 2. Copy `winhttp.dll` and `mw3fix.ini` from this folder into the Steam MW3 game folder next to `iw5sp.exe` (the single-player listing).
 3. Launch the game from the **single-player listing** in Steam (campaign / Spec Ops). No launch options are required — Windows loads the local `winhttp.dll` automatically.
 4. Press **Insert** in-game to open the menu.
