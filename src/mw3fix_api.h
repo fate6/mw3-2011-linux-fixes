@@ -9,6 +9,7 @@ struct mw3_config
     float sens_scale;     /* <= 0 disables */
     int ultrawide;        /* 1 = auto-enable on aspect > 16:9 */
     float aspect_override;/* > 0 overrides detected width/height ratio */
+    int aniso;            /* anisotropic filtering 1..16; 0 = game default */
     int debug;
 };
 

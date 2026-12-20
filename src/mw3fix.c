@@ -4,6 +4,7 @@
  * Provides:
  *   - the winhttp state-check workaround (in request.c)
  *   - configurable com_maxfps / cg_fov / mouse sensitivity scaling
+ *   - anisotropic filtering via r_texFilterAnisoMax / r_texFilterAnisoMin
  *   - ultrawide aspect-ratio fix (3440x1440 / 21:9 etc.)
  *
  * Config file: mw3fix.ini next to winhttp.dll
@@ -43,6 +44,8 @@ struct mw3_dvars
     void *yaw;      /* m_yaw     */
     void *pitch;    /* m_pitch   */
     void *gun_x;    /* cg_gun_x  */
+    void *aniso_max;/* r_texFilterAnisoMax */
+    void *aniso_min;/* r_texFilterAnisoMin */
     int fps_orig;
     int fps_orig_valid;
     float fov_orig;
@@ -51,6 +54,12 @@ struct mw3_dvars
     int gun_x_orig_valid;
     int gun_x_lookup_done;
     int gun_x_active;
+    int aniso_max_orig;
+    int aniso_min_orig;
+    int aniso_orig_valid;
+    int aniso_lookup_done;
+    int aniso_active;
+    int aniso_last;
 };
 
 struct mw3_aspect
@@ -168,6 +177,7 @@ static void load_config(struct mw3_config *cfg)
     cfg->sens_scale = 0.1f;
     cfg->ultrawide = 1;
     cfg->aspect_override = 0.0f;
+    cfg->aniso = 16;
     cfg->debug = 0;
     g_debug = 0;
 
@@ -201,6 +211,7 @@ static void load_config(struct mw3_config *cfg)
                 else if (key_is(key, "ultrawide")) cfg->ultrawide = atoi(val) ? 1 : 0;
                 else if (key_is(key, "aspect")) cfg->aspect_override = (float)atof(val);
                 else if (key_is(key, "weapon_fov")) cfg->weapon_fov = (float)atof(val);
+                else if (key_is(key, "aniso")) cfg->aniso = atoi(val);
                 else if (key_is(key, "debug")) { cfg->debug = atoi(val) ? 1 : 0; g_debug = cfg->debug; }
             }
         }
@@ -234,6 +245,8 @@ void mw3fix_set_config(const struct mw3_config *in)
     c.sens_scale = clamp_float(c.sens_scale, 0.0f, 2.0f);
     c.ultrawide = c.ultrawide ? 1 : 0;
     c.aspect_override = clamp_float(c.aspect_override, 0.0f, 4.0f);
+    if (c.aniso < 0) c.aniso = 0;
+    if (c.aniso > 16) c.aniso = 16;
     c.debug = c.debug ? 1 : 0;
     g_cfg = c;
     g_debug = c.debug;
@@ -249,17 +262,19 @@ int mw3fix_save_config_to_ini(void)
     if (!g_ini_path[0]) return 0;
     n = snprintf(buf, sizeof(buf),
         "# MW3 2011 Linux fix configuration (mw3fix.ini next to winhttp.dll)\r\n"
-        "# 0 disables fps / fov / weapon_fov / sens_scale / ultrawide.\r\n"
+        "# 0 disables fps / fov / weapon_fov / sens_scale / ultrawide / aniso.\r\n"
         "# weapon_fov: viewmodel zoom via cg_gun_x pullback; 0 = follow world FOV (off).\r\n"
+        "# aniso: anisotropic filtering 1..16 (r_texFilterAnisoMax/Min); 0 = game default.\r\n"
         "fps=%d\r\n"
         "fov=%.3f\r\n"
         "weapon_fov=%.3f\r\n"
         "sens_scale=%.3f\r\n"
         "ultrawide=%d\r\n"
         "aspect=%.7f\r\n"
+        "aniso=%d\r\n"
         "debug=%d\r\n",
         g_cfg.fps, g_cfg.fov, g_cfg.weapon_fov, g_cfg.sens_scale,
-        g_cfg.ultrawide, g_cfg.aspect_override, g_cfg.debug);
+        g_cfg.ultrawide, g_cfg.aspect_override, g_cfg.aniso, g_cfg.debug);
     if (n <= 0 || n >= (int)sizeof(buf)) return 0;
 
     h = CreateFileW(g_ini_path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -470,6 +485,19 @@ static void resolve_dvars(struct mw3_state *st)
     log_msg("mw3fix: Dvar_FindVar resolved at %p", p);
 }
 
+static int read_numeric_dvar(BYTE *p)
+{
+    if (p[0x0C] == 1) return (int)(read_f32(p + 0x10) + 0.5f);
+    return read_i32(p + 0x10);
+}
+
+static void write_numeric_dvar(BYTE *p, int v)
+{
+    if (p[0x0C] == 1) write_f32(p + 0x10, (float)v);
+    else write_i32(p + 0x10, v);
+    p[0x0D] = 1;
+}
+
 static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
                         struct mw3_dvars *d, int *last_fps, int *fov_active,
                         int *sens_active, int verbose)
@@ -536,6 +564,26 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
         }
         d->gun_x_lookup_done = 1;
     }
+    if (!d->aniso_lookup_done && cfg->aniso > 0)
+    {
+        d->aniso_max = st->find_dvar("r_texFilterAnisoMax");
+        d->aniso_min = st->find_dvar("r_texFilterAnisoMin");
+        if (d->aniso_max && d->aniso_min)
+        {
+            d->aniso_max_orig = read_numeric_dvar((BYTE *)d->aniso_max);
+            d->aniso_min_orig = read_numeric_dvar((BYTE *)d->aniso_min);
+            d->aniso_orig_valid = 1;
+            if (verbose)
+                log_msg("mw3fix: found r_texFilterAnisoMax/Min dvars at %p/%p (defaults %d/%d)",
+                        d->aniso_max, d->aniso_min,
+                        d->aniso_max_orig, d->aniso_min_orig);
+        }
+        else
+        {
+            log_msg("mw3fix: WARNING: anisotropic filtering dvars not found (r_texFilterAnisoMax/Min)");
+        }
+        d->aniso_lookup_done = 1;
+    }
 
     if (d->fps)
     {
@@ -601,6 +649,40 @@ static void apply_dvars(struct mw3_state *st, const struct mw3_config *cfg,
                 }
                 *fov_active = 0;
             }
+        }
+    }
+
+    if (d->aniso_max && d->aniso_min)
+    {
+        BYTE *amax = (BYTE *)d->aniso_max, *amin = (BYTE *)d->aniso_min;
+
+        if (cfg->aniso > 0)
+        {
+            int want = cfg->aniso > 16 ? 16 : cfg->aniso;
+            int cur_max = read_numeric_dvar(amax);
+            int cur_min = read_numeric_dvar(amin);
+
+            if (cur_max != want) write_numeric_dvar(amax, want);
+            if (cur_min != want) write_numeric_dvar(amin, want);
+            if (d->aniso_last != want)
+            {
+                log_msg("mw3fix: anisotropic filtering set to %dx (r_texFilterAnisoMax/Min; was %d/%d)",
+                        want, d->aniso_max_orig, d->aniso_min_orig);
+                d->aniso_last = want;
+            }
+            d->aniso_active = 1;
+        }
+        else if (d->aniso_active)
+        {
+            if (d->aniso_orig_valid)
+            {
+                write_numeric_dvar(amax, d->aniso_max_orig);
+                write_numeric_dvar(amin, d->aniso_min_orig);
+                log_msg("mw3fix: anisotropic filtering restored to game defaults (%d/%d)",
+                        d->aniso_max_orig, d->aniso_min_orig);
+            }
+            d->aniso_active = 0;
+            d->aniso_last = 0;
         }
     }
 
@@ -933,10 +1015,10 @@ static DWORD WINAPI worker_thread(LPVOID arg)
     load_config(&g_cfg);
     cfg = g_cfg;
     log_msg("mw3fix: loaded in %ls (fps=%d fov=%d/1000 weapon_fov=%d/1000 sens_scale=%d/1000 "
-            "ultrawide=%d aspect=%d/1000 debug=%d)",
+            "ultrawide=%d aspect=%d/1000 aniso=%d debug=%d)",
             exe_name, cfg.fps, (int)(cfg.fov * 1000.0f), (int)(cfg.weapon_fov * 1000.0f),
             (int)(cfg.sens_scale * 1000.0f), cfg.ultrawide,
-            (int)(cfg.aspect_override * 1000.0f), g_debug);
+            (int)(cfg.aspect_override * 1000.0f), cfg.aniso, g_debug);
 #ifdef MW3FIX_WINDOWS_PROXY
     log_msg("mw3fix: Windows proxy build (native winhttp forwarding; no Wine online fix)");
 #else

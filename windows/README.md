@@ -14,6 +14,7 @@ This folder contains docs and the config template for the **native Windows** bui
   - Weapon/viewmodel FOV compensation (`weapon_fov`, via `cg_gun_x` viewmodel pullback)
   - Mouse sensitivity scaling (`m_yaw` / `m_pitch`)
   - Ultrawide / 21:9 aspect fix
+  - Anisotropic filtering (`r_texFilterAnisoMax` / `r_texFilterAnisoMin`)
   - **Insert**-key ImGui menu to edit all settings live and save `mw3fix.ini`
 
 ## Install on Windows
@@ -32,6 +33,7 @@ weapon_fov=80
 sens_scale=0.1
 ultrawide=1
 aspect=0
+aniso=16
 debug=0
 ```
 

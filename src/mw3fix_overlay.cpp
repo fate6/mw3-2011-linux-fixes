@@ -307,6 +307,16 @@ static HRESULT STDMETHODCALLTYPE hook_EndScene(IDirect3DDevice9 *device)
                                   "0.10 = 10%% of stock turn speed, 0 disables.");
 
             {
+                int value = cfg.aniso;
+                if (ImGui::SliderInt("Anisotropic filtering", &value, 0, 16, "%dx"))
+                    cfg.aniso = value;
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Forces r_texFilterAnisoMax and r_texFilterAnisoMin.\n"
+                                      "0 = restore game defaults (4x/1x); 16 = 16x.\n"
+                                      "May take effect on the next map load.");
+            }
+
+            {
                 bool enabled = cfg.ultrawide != 0;
                 if (ImGui::Checkbox("Ultrawide aspect fix (auto > 16:9)", &enabled))
                     cfg.ultrawide = enabled ? 1 : 0;
@@ -355,6 +365,7 @@ static HRESULT STDMETHODCALLTYPE hook_EndScene(IDirect3DDevice9 *device)
                 cfg.sens_scale = 0.1f;
                 cfg.ultrawide = 1;
                 cfg.aspect_override = 0.0f;
+                cfg.aniso = 16;
                 cfg.debug = 0;
                 mw3fix_set_config(&cfg);
             }

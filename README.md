@@ -8,6 +8,7 @@ A single drop-in `winhttp.dll` for Call of Duty: Modern Warfare 3 (2011) on Linu
 - optional weapon/viewmodel FOV compensation (`weapon_fov`, via the game's `cg_gun_x` viewmodel pullback dvar)
 - optional mouse sensitivity scaling via `m_yaw` / `m_pitch`
 - ultrawide / 21:9 aspect-ratio fix (3440x1440 and other ratios wider than 16:9)
+- anisotropic filtering (`r_texFilterAnisoMax` / `r_texFilterAnisoMin`)
 - an in-game ImGui menu (**Insert** key) to edit every setting live and save back to `mw3fix.ini`
 
 Built on Proton 11.0's Wine `winhttp.dll`; intended for the single-player listing (`iw5sp.exe`).
@@ -68,12 +69,13 @@ Controls:
 - **World FOV override** — enable checkbox + `cg_fov` slider (65–140°)
 - **Weapon FOV** — viewmodel pullback compensation; `0` = follow world FOV (off), `65` = strongest pullback, `80` = moderate, lower values = gun appears larger/closer
 - **Mouse sensitivity** — scales `m_yaw`/`m_pitch` from stock `0.022`; `0` disables
+- **Anisotropic filtering** — forces `r_texFilterAnisoMax`/`r_texFilterAnisoMin`; `0` restores game defaults, `16` = 16x
 - **Ultrawide aspect fix** — auto applies when resolution ratio > 1.85 (16:9)
 - **Manual aspect override** — checkbox + aspect ratio slider (e.g. `2.3889` for 3440x1440)
 - **Debug log** — toggle verbose dvar logging
 - **Save to mw3fix.ini** — writes the current live values to `mw3fix.ini`
 - **Reload from mw3fix.ini** — re-reads the file without restarting
-- **Defaults** — resets to the shipped defaults (144 FPS / 105 world FOV / 80 weapon FOV / 0.1 sensitivity / ultrawide on)
+- **Defaults** — resets to the shipped defaults (144 FPS / 105 world FOV / 80 weapon FOV / 0.1 sensitivity / 16x anisotropic filtering / ultrawide on)
 
 Changes apply immediately; no restart needed. Disabling world FOV, weapon FOV, mouse scaling or ultrawide restores the previous/default values (ultrawide restores the detected width/height aspect).
 
@@ -86,10 +88,11 @@ weapon_fov=80
 sens_scale=0.1
 ultrawide=1
 aspect=0
+aniso=16
 debug=0
 ```
 
-- `fps` — target `com_maxfps`; `0` disables. The allowed domain max is widened to 1000 like iwm-tool.py.
+- `fps` — target `com_maxfps` (an upper FPS cap, not a minimum); `0` disables the cap. It does not change the game's V-Sync setting. The allowed domain max is widened to 1000 like iwm-tool.py.
 - `fov` — target world `cg_fov` in degrees; `0` disables. It is refreshed continuously because the game resets it.
 - `weapon_fov` — target viewmodel/weapon FOV hint in degrees; `0` disables and lets the weapon follow world FOV.
   The engine has no separate weapon-FOV dvar, so the DLL pulls the viewmodel closer using the game's `cg_gun_x` dvar; the gun/arms stay visible while appearing larger and less "pushed forward" at wide world FOV.
@@ -97,6 +100,7 @@ debug=0
 - `sens_scale` — multiplies the default `m_yaw` / `m_pitch` (sign preserved for inverted mouse); `0` disables.
 - `ultrawide` — `1` applies the true aspect ratio when resolution ratio > 1.85 (16:9); `0` disables.
 - `aspect` — optional manual aspect ratio override (e.g. `2.3888889`); `0` = automatic.
+- `aniso` — anisotropic filtering: sets both `r_texFilterAnisoMax` and `r_texFilterAnisoMin` to this value (`1`–`16`; `16` = 16x). `0` restores the game defaults. May take effect on the next map load.
 - `debug` — `1` logs FOV/sensitivity/domain changes to `mw3fix.log`.
 
 ## Log
