@@ -53,8 +53,11 @@ static void *g_patched_d3d9_vtable;
 static void *g_patched_device_vtable;
 
 static IDirect3DDevice9 *g_overlay_device;
+static HWND g_game_hwnd;
 static HWND g_overlay_hwnd;
 static WNDPROC g_orig_wndproc;
+static bool g_subclassed;
+static int g_insert_down;
 static bool g_imgui_ready;
 static bool g_menu_open;
 static bool g_overlay_logged;
@@ -111,11 +114,25 @@ static HWND find_game_window(void)
     return hwnd;
 }
 
+static void restore_window_subclass(void)
+{
+    if (g_subclassed && g_overlay_hwnd && IsWindow(g_overlay_hwnd))
+    {
+        LONG_PTR cur = GetWindowLongPtrW(g_overlay_hwnd, GWLP_WNDPROC);
+        if (cur == (LONG_PTR)overlay_wndproc && g_orig_wndproc)
+            SetWindowLongPtrW(g_overlay_hwnd, GWLP_WNDPROC, (LONG_PTR)g_orig_wndproc);
+    }
+    g_subclassed = false;
+    g_orig_wndproc = NULL;
+}
+
 static void ensure_window_subclass(HWND hwnd)
 {
     LONG_PTR cur;
 
-    if (!hwnd || g_overlay_hwnd == hwnd) return;
+    if (!hwnd) return;
+    if (g_subclassed && g_overlay_hwnd == hwnd) return;
+    if (g_subclassed) restore_window_subclass();
     g_overlay_hwnd = hwnd;
     overlay_logf("mw3fix: overlay: subclassing hwnd=%p", hwnd);
     cur = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
@@ -123,8 +140,12 @@ static void ensure_window_subclass(HWND hwnd)
     {
         g_orig_wndproc = (WNDPROC)SetWindowLongPtrW(hwnd, GWLP_WNDPROC,
                                                     (LONG_PTR)overlay_wndproc);
-        overlay_logf("mw3fix: overlay: subclass old proc=%p new=%p", (void *)cur,
-                     (void *)g_orig_wndproc);
+        if (g_orig_wndproc)
+        {
+            g_subclassed = true;
+            overlay_logf("mw3fix: overlay: subclass old proc=%p new=%p", (void *)cur,
+                         (void *)g_orig_wndproc);
+        }
     }
 }
 
@@ -134,7 +155,7 @@ static void init_imgui(IDirect3DDevice9 *device)
     ImGuiStyle *style;
 
     if (g_imgui_ready) return;
-    if (!g_overlay_hwnd) g_overlay_hwnd = find_game_window();
+    if (!g_overlay_hwnd) g_overlay_hwnd = g_game_hwnd ? g_game_hwnd : find_game_window();
     if (!g_overlay_hwnd)
     {
         if (!g_overlay_logged) { overlay_log("mw3fix: overlay: no game window found"); g_overlay_logged = true; }
@@ -162,21 +183,70 @@ static void init_imgui(IDirect3DDevice9 *device)
     ImGui_ImplWin32_Init(g_overlay_hwnd);
     overlay_log("mw3fix: overlay: ImGui_ImplDX9_Init");
     ImGui_ImplDX9_Init(device);
-    ensure_window_subclass(g_overlay_hwnd);
     g_imgui_ready = true;
     g_overlay_logged = false;
     overlay_log("mw3fix: overlay ready (ImGui D3D9 EndScene; Insert toggles menu)");
 }
 
+static void set_menu_open(IDirect3DDevice9 *device, int open)
+{
+    if (open)
+    {
+        if (g_menu_open) return;
+        if (!g_imgui_ready) init_imgui(device);
+        if (!g_imgui_ready || !g_overlay_hwnd)
+        {
+            overlay_log("mw3fix: overlay: menu unavailable (no game window/ImGui)");
+            return;
+        }
+        ensure_window_subclass(g_overlay_hwnd);
+        g_menu_open = true;
+        ClipCursor(NULL);
+        ImGui::GetIO().MouseDrawCursor = true;
+        overlay_log("mw3fix: overlay menu opened");
+    }
+    else
+    {
+        if (!g_menu_open) return;
+        g_menu_open = false;
+        if (g_imgui_ready)
+            ImGui::GetIO().MouseDrawCursor = false;
+        if (g_overlay_hwnd && GetCapture() == g_overlay_hwnd)
+            ReleaseCapture();
+        restore_window_subclass();
+        overlay_log("mw3fix: overlay menu closed");
+    }
+}
+
+static void poll_menu_key(IDirect3DDevice9 *device)
+{
+    int down = (GetAsyncKeyState(VK_INSERT) & 0x8000) != 0;
+
+    if (down && !g_insert_down)
+    {
+        HWND fg = GetForegroundWindow();
+        HWND target = g_game_hwnd ? g_game_hwnd : g_overlay_hwnd;
+        if (!fg || !target ||
+            GetAncestor(fg, GA_ROOT) == GetAncestor(target, GA_ROOT))
+            set_menu_open(device, !g_menu_open);
+    }
+    g_insert_down = down;
+}
+
 static HRESULT STDMETHODCALLTYPE hook_EndScene(IDirect3DDevice9 *device)
 {
-    if (!g_imgui_ready) init_imgui(device);
     if (!g_frame_rendered)
     {
         g_frame_rendered = 1;
         overlay_log("mw3fix: overlay: first EndScene reached");
     }
-    if (!g_imgui_ready)
+
+    /* Do not subclass the window or initialize ImGui until the menu is
+     * requested.  This keeps the game's normal window/input handling
+     * completely untouched during normal play (including map loads). */
+    poll_menu_key(device);
+
+    if (!g_menu_open || !g_imgui_ready)
         return g_real_EndScene ? g_real_EndScene(device) : D3D_OK;
 
     if (g_menu_open)
@@ -322,7 +392,6 @@ static HRESULT STDMETHODCALLTYPE hook_EndScene(IDirect3DDevice9 *device)
 static void install_device_hooks(IDirect3DDevice9 *device)
 {
     void **orig;
-    HWND hwnd;
 
     if (!device) return;
     orig = *(void ***)device;
@@ -354,8 +423,6 @@ static void install_device_hooks(IDirect3DDevice9 *device)
         }
     }
     g_overlay_device = device;
-    hwnd = g_overlay_hwnd ? g_overlay_hwnd : find_game_window();
-    ensure_window_subclass(hwnd);
 }
 
 static HRESULT STDMETHODCALLTYPE hook_Reset(IDirect3DDevice9 *device, D3DPRESENT_PARAMETERS *params)
@@ -442,7 +509,7 @@ static HRESULT STDMETHODCALLTYPE hook_CreateDevice(IDirect3D9 *self, UINT adapte
     if (SUCCEEDED(hr) && out_device && *out_device)
     {
         HWND hwnd = (params && params->hDeviceWindow) ? params->hDeviceWindow : focus_hwnd;
-        if (hwnd) ensure_window_subclass(hwnd);
+        if (hwnd) g_game_hwnd = hwnd;
         install_device_hooks(*out_device);
         InterlockedExchange(&g_device_created, 1);
         if (!g_overlay_logged)
@@ -507,22 +574,6 @@ static IDirect3D9 *WINAPI hook_Direct3DCreate9(UINT sdk)
 
 static LRESULT CALLBACK overlay_wndproc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 {
-    if (msg == WM_KEYDOWN && wparam == VK_INSERT && !(lparam & 0x40000000))
-    {
-        g_menu_open = !g_menu_open;
-        if (g_menu_open)
-        {
-            ClipCursor(NULL);
-            if (g_imgui_ready) ImGui::GetIO().MouseDrawCursor = true;
-            overlay_log("mw3fix: overlay menu opened");
-        }
-        else if (g_imgui_ready)
-        {
-            ImGui::GetIO().MouseDrawCursor = false;
-        }
-        return 0;
-    }
-
     if (g_menu_open)
     {
         if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam))
